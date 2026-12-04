@@ -46,6 +46,8 @@ Required environment variables:
 - `WISH_COOKIE_SECRET` (at least 32 characters)
 - `WISH_ADMIN_TOKEN`
 - `WISH_SERVICE_CLIENTS` (optional; see [Service (BFF) access](#service-bff-access))
+- `WISH_BFF_JWT_ISSUER` and `WISH_BFF_JWKS_URL` (optional, set together; see
+  [Signed BFF requests](#signed-bff-requests))
 - `PORT` (optional, defaults to `3001`)
 
 The dev GitOps overlay generates durable database and application credentials
@@ -216,6 +218,49 @@ A service token **never** grants admin access. `/api/wishes/admin*` returns
 `401` for a service token even alongside an admin session cookie. The admin
 token (`WISH_ADMIN_TOKEN`) is not a service token: sending it to a public
 endpoint returns `401`.
+
+### Signed BFF requests
+
+The Super App BFF is moving from the shared token to request-bound JWTs signed
+with its own RS256 key. Both are accepted during the migration: a request with
+the shared token behaves exactly as described above, and the shared token is
+removed only after the production BFF signs every request.
+
+Signed requests are enabled when both settings are present (the API refuses to
+start with only one):
+
+| Environment | `WISH_BFF_JWT_ISSUER`          | `WISH_BFF_JWKS_URL`                                  |
+| ----------- | ------------------------------ | ---------------------------------------------------- |
+| dev         | `https://app-api.dev.nycu.one` | `https://app-api.dev.nycu.one/.well-known/jwks.json` |
+| prod        | `https://app-api.nycu.one`     | `https://app-api.nycu.one/.well-known/jwks.json`     |
+
+Both are public, non-secret values. Unset, a JWT bearer is rejected with `401`
+as before. Keys are cached for ten minutes; an unknown `kid` refetches the JWKS
+at most every 30 seconds. If the JWKS has never loaded, signed requests get
+`503` while shared-token requests keep working.
+
+Each request carries `Authorization: Bearer <JWT>` with header `alg: RS256` and
+`kid`, and these claims:
+
+| Claim               | Value                                                                          |
+| ------------------- | ------------------------------------------------------------------------------ |
+| `iss`               | `WISH_BFF_JWT_ISSUER`                                                          |
+| `aud`               | `wish-api` (a single audience)                                                 |
+| `azp`               | `super-app-bff`                                                                |
+| `sub`               | the end-user actor, exactly what `X-Wish-Actor` carries today (see below)      |
+| `method`            | the HTTP method, uppercase                                                     |
+| `path`              | the request URI with its query exactly as sent, e.g. `/api/wishes?status=open` |
+| `body_sha256`       | lowercase hex SHA-256 of the raw body (`e3b0c442…b855` for an empty body)      |
+| `jti`               | a fresh UUID; a reused `jti` is rejected until it expires                      |
+| `iat`, `nbf`, `exp` | lifetime at most 60 seconds; 10 seconds of clock skew is allowed               |
+
+`sub` replaces `X-Wish-Actor`: it is optional on reads and required wherever the
+actor header is required. A signed request's actor is derived exactly like the
+shared token's `superapp` client (`HMAC-SHA256(WISH_COOKIE_SECRET, "svc:superapp:" + sub)`),
+so an app user keeps their wishes, `+1` state and rate limit when the BFF
+switches. The BFF may still send `X-Wish-Actor`, but it must equal `sub`;
+otherwise the request is `401`. A token failing any check is `401`, and a
+signed request never grants admin access.
 
 ### Endpoints
 

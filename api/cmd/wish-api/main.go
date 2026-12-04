@@ -71,6 +71,16 @@ func main() {
 	}
 	logger.Info("wish API service clients configured", "clients", serviceNames)
 
+	bffVerifier, err := wishes.NewBFFVerifier(
+		os.Getenv("WISH_BFF_JWT_ISSUER"),
+		os.Getenv("WISH_BFF_JWKS_URL"),
+	)
+	if err != nil {
+		logger.Error("configure Wish Pool BFF signed requests", "error", err)
+		os.Exit(1)
+	}
+	logger.Info("wish API BFF signed requests", "enabled", bffVerifier != nil)
+
 	handler, err := wishes.NewHandler(
 		wishes.NewPostgresStore(pool),
 		os.Getenv("WISH_COOKIE_SECRET"),
@@ -78,6 +88,7 @@ func main() {
 		adminAuth,
 		logger,
 		wishes.WithServiceClients(serviceClients),
+		wishes.WithBFFVerifier(bffVerifier),
 		wishes.WithCMSSSOSecret(strings.TrimSpace(os.Getenv("WISH_CMS_SSO_SECRET"))),
 	)
 	if err != nil {
