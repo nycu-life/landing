@@ -333,21 +333,29 @@ func TestSignedServiceRequestsAreRejectedWhenDisabled(t *testing.T) {
 	}
 }
 
-func TestNewBFFVerifierConfiguration(t *testing.T) {
-	if verifier, err := NewBFFVerifier(" ", ""); verifier != nil || err != nil {
-		t.Fatalf("unset configuration = %v, %v; want disabled", verifier, err)
+func TestNewBFFVerifierForEnvironment(t *testing.T) {
+	for _, environment := range []string{"", "  "} {
+		if verifier, err := NewBFFVerifierForEnvironment(environment); verifier != nil || err != nil {
+			t.Fatalf("ENVIRONMENT=%q = %v, %v; want signed requests disabled", environment, verifier, err)
+		}
 	}
-	if _, err := NewBFFVerifier("https://app-api.nycu.one", "https://app-api.nycu.one/.well-known/jwks.json"); err != nil {
-		t.Fatal(err)
-	}
-	for _, test := range [][2]string{
-		{"https://app-api.nycu.one", ""},
-		{"", "https://app-api.nycu.one/.well-known/jwks.json"},
-		{"http://app-api.nycu.one", "https://app-api.nycu.one/.well-known/jwks.json"},
-		{"https://app-api.nycu.one", "http://app-api.nycu.one/.well-known/jwks.json"},
+	for environment, issuer := range map[string]string{
+		"production":   "https://app-api.nycu.one",
+		" Production ": "https://app-api.nycu.one",
+		"development":  "https://app-api.dev.nycu.one",
+		"test":         "https://app-api.dev.nycu.one",
 	} {
-		if _, err := NewBFFVerifier(test[0], test[1]); err == nil {
-			t.Fatalf("NewBFFVerifier(%q, %q) accepted an invalid configuration", test[0], test[1])
+		verifier, err := NewBFFVerifierForEnvironment(environment)
+		if err != nil {
+			t.Fatalf("ENVIRONMENT=%q: %v", environment, err)
+		}
+		if verifier.issuer != issuer || verifier.keys.url != issuer+"/.well-known/jwks.json" {
+			t.Fatalf("ENVIRONMENT=%q trusts %q (%q), want %q", environment, verifier.issuer, verifier.keys.url, issuer)
+		}
+	}
+	for _, environment := range []string{"prod", "staging", "dev"} {
+		if _, err := NewBFFVerifierForEnvironment(environment); err == nil {
+			t.Fatalf("ENVIRONMENT=%q was accepted", environment)
 		}
 	}
 }

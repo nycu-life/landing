@@ -46,8 +46,8 @@ Required environment variables:
 - `WISH_COOKIE_SECRET` (at least 32 characters)
 - `WISH_ADMIN_TOKEN`
 - `WISH_SERVICE_CLIENTS` (optional; see [Service (BFF) access](#service-bff-access))
-- `WISH_BFF_JWT_ISSUER` and `WISH_BFF_JWKS_URL` (optional, set together; see
-  [Signed BFF requests](#signed-bff-requests))
+- `ENVIRONMENT` (optional: `production`, `development` or `test`; selects the
+  trusted BFF, see [Signed BFF requests](#signed-bff-requests))
 - `PORT` (optional, defaults to `3001`)
 
 The dev GitOps overlay generates durable database and application credentials
@@ -226,16 +226,19 @@ with its own RS256 key. Both are accepted during the migration: a request with
 the shared token behaves exactly as described above, and the shared token is
 removed only after the production BFF signs every request.
 
-Signed requests are enabled when both settings are present (the API refuses to
-start with only one):
+`ENVIRONMENT` selects the trusted BFF, using the same names and values as the
+other NYCU LIFE services:
 
-| Environment | `WISH_BFF_JWT_ISSUER`          | `WISH_BFF_JWKS_URL`                                  |
-| ----------- | ------------------------------ | ---------------------------------------------------- |
-| dev         | `https://app-api.dev.nycu.one` | `https://app-api.dev.nycu.one/.well-known/jwks.json` |
-| prod        | `https://app-api.nycu.one`     | `https://app-api.nycu.one/.well-known/jwks.json`     |
+| `ENVIRONMENT`         | Trusted issuer                 | JWKS                                                 |
+| --------------------- | ------------------------------ | ---------------------------------------------------- |
+| `production`          | `https://app-api.nycu.one`     | `https://app-api.nycu.one/.well-known/jwks.json`     |
+| `development`, `test` | `https://app-api.dev.nycu.one` | `https://app-api.dev.nycu.one/.well-known/jwks.json` |
+| unset or empty        | none: signed requests are off  |                                                      |
 
-Both are public, non-secret values. Unset, a JWT bearer is rejected with `401`
-as before. Keys are cached for ten minutes; an unknown `kid` refetches the JWKS
+Unset keeps signed requests off, so a production pod deployed before
+`ENVIRONMENT` is set never trusts the dev BFF: a JWT bearer is rejected with
+`401` and only the shared token works, as before. Any other value stops the API
+at startup. Keys are cached for ten minutes; an unknown `kid` refetches the JWKS
 at most every 30 seconds. If the JWKS has never loaded, signed requests get
 `503` while shared-token requests keep working.
 
@@ -244,7 +247,7 @@ Each request carries `Authorization: Bearer <JWT>` with header `alg: RS256` and
 
 | Claim               | Value                                                                          |
 | ------------------- | ------------------------------------------------------------------------------ |
-| `iss`               | `WISH_BFF_JWT_ISSUER`                                                          |
+| `iss`               | the trusted issuer above                                                       |
 | `aud`               | `wish-api` (a single audience)                                                 |
 | `azp`               | `super-app-bff`                                                                |
 | `sub`               | the end-user actor, exactly what `X-Wish-Actor` carries today (see below)      |

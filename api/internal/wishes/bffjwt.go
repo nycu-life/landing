@@ -15,7 +15,6 @@ import (
 	"io"
 	"math/big"
 	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -64,27 +63,36 @@ type BFFVerifier struct {
 	pruned int64
 }
 
-// NewBFFVerifier configures verification from WISH_BFF_JWT_ISSUER and
-// WISH_BFF_JWKS_URL. Both empty disables signed requests (nil, nil); setting
-// only one is an error so the API never starts half-configured.
-func NewBFFVerifier(issuer, jwksURL string) (*BFFVerifier, error) {
-	issuer = strings.TrimSpace(issuer)
-	jwksURL = strings.TrimSpace(jwksURL)
-	if issuer == "" && jwksURL == "" {
+// Trusted Super App BFFs, chosen by ENVIRONMENT (the same names and values
+// as the other NYCU LIFE services).
+const (
+	productionBFFIssuer  = "https://app-api.nycu.one"
+	developmentBFFIssuer = "https://app-api.dev.nycu.one"
+	bffJWKSPath          = "/.well-known/jwks.json"
+)
+
+// NewBFFVerifierForEnvironment picks the trusted BFF from ENVIRONMENT:
+// production trusts the production BFF, development and test trust the dev
+// BFF. Unset or empty disables signed requests (nil, nil), so a pod deployed
+// before ENVIRONMENT is set never trusts the dev BFF. Any other value is an
+// error so the API never starts with a mistyped environment.
+func NewBFFVerifierForEnvironment(environment string) (*BFFVerifier, error) {
+	var issuer string
+	switch strings.ToLower(strings.TrimSpace(environment)) {
+	case "":
 		return nil, nil
+	case "production":
+		issuer = productionBFFIssuer
+	case "development", "test":
+		issuer = developmentBFFIssuer
+	default:
+		return nil, errors.New("ENVIRONMENT must be one of development, test, or production")
 	}
-	if issuer == "" || jwksURL == "" {
-		return nil, errors.New("WISH_BFF_JWT_ISSUER and WISH_BFF_JWKS_URL must be set together")
-	}
-	if parsed, err := url.Parse(issuer); err != nil || parsed.Scheme != "https" || parsed.Host == "" ||
-		parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return nil, errors.New("WISH_BFF_JWT_ISSUER must be an https URL")
-	}
-	if parsed, err := url.Parse(jwksURL); err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
-		return nil, errors.New("WISH_BFF_JWKS_URL must be an https URL")
-	}
-	return newBFFVerifier(issuer, &bffKeySet{url: jwksURL}), nil
+	return newBFFVerifier(issuer, &bffKeySet{url: issuer + bffJWKSPath}), nil
 }
+
+// Issuer is the trusted BFF's iss.
+func (v *BFFVerifier) Issuer() string { return v.issuer }
 
 func newBFFVerifier(issuer string, keys *bffKeySet) *BFFVerifier {
 	return &BFFVerifier{issuer: issuer, keys: keys, seen: map[string]int64{}}

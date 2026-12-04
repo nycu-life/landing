@@ -71,15 +71,16 @@ func main() {
 	}
 	logger.Info("wish API service clients configured", "clients", serviceNames)
 
-	bffVerifier, err := wishes.NewBFFVerifier(
-		os.Getenv("WISH_BFF_JWT_ISSUER"),
-		os.Getenv("WISH_BFF_JWKS_URL"),
-	)
+	bffVerifier, err := wishes.NewBFFVerifierForEnvironment(os.Getenv("ENVIRONMENT"))
 	if err != nil {
 		logger.Error("configure Wish Pool BFF signed requests", "error", err)
 		os.Exit(1)
 	}
-	logger.Info("wish API BFF signed requests", "enabled", bffVerifier != nil)
+	if bffVerifier == nil {
+		logger.Info("wish API BFF signed requests disabled: ENVIRONMENT is unset")
+	} else {
+		logger.Info("wish API BFF signed requests enabled", "issuer", bffVerifier.Issuer())
+	}
 
 	handler, err := wishes.NewHandler(
 		wishes.NewPostgresStore(pool),
