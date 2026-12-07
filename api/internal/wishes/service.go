@@ -98,9 +98,10 @@ func visibleASCII(value string) bool {
 }
 
 var (
-	errServiceUnauthorized = errors.New("invalid service credentials")
-	errServiceActorMissing = errors.New(ServiceActorHeader + " header is required for service writes")
-	errServiceActorInvalid = errors.New(ServiceActorHeader + " header must be 1-128 visible ASCII characters")
+	errServiceUnauthorized  = errors.New("invalid service credentials")
+	errServiceActorMissing  = errors.New(ServiceActorHeader + " header is required for service writes")
+	errServiceActorInvalid  = errors.New(ServiceActorHeader + " header must be 1-128 visible ASCII characters")
+	errServiceActorMismatch = errors.New(ServiceActorHeader + " header must match the signed sub claim")
 )
 
 // requestActor identifies who is acting on a public endpoint.
@@ -114,6 +115,9 @@ type requestActor struct {
 // was supplied at all. Every client is compared so timing does not reveal
 // which entry matched.
 func (h *Handler) serviceClient(r *http.Request) (client ServiceClient, present, ok bool) {
+	if _, signed := signedServiceFrom(r); signed {
+		return ServiceClient{Name: bffServiceName}, true, true
+	}
 	header := r.Header.Get("Authorization")
 	if header == "" {
 		return ServiceClient{}, false, false
@@ -152,6 +156,17 @@ func (h *Handler) resolveActor(
 		return requestActor{}, http.StatusUnauthorized, errServiceUnauthorized
 	}
 	values := r.Header.Values(ServiceActorHeader)
+	if signed, ok := signedServiceFrom(r); ok {
+		// A signed request's actor is its sub claim. X-Wish-Actor, if sent,
+		// is unsigned and must agree with it.
+		if len(values) > 1 || len(values) == 1 && (!signed.hasSubject || values[0] != signed.subject) {
+			return requestActor{}, http.StatusUnauthorized, errServiceActorMismatch
+		}
+		values = nil
+		if signed.hasSubject {
+			values = []string{signed.subject}
+		}
+	}
 	if len(values) == 0 {
 		if requireServiceActor {
 			return requestActor{}, http.StatusBadRequest, errServiceActorMissing

@@ -34,6 +34,7 @@ type Handler struct {
 	adminToken     string
 	adminAuth      AdminAuthenticator
 	serviceClients []ServiceClient
+	bff            *BFFVerifier
 	cmsSSOSecret   []byte
 	logger         *slog.Logger
 	now            func() time.Time
@@ -115,7 +116,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("POST /api/wishes/auth/logout", h.authLogout)
 	mux.HandleFunc("GET /api/wishes/admin", h.adminList)
 	mux.HandleFunc("PATCH /api/wishes/admin/{id}", h.adminUpdate)
-	return h.securityHeaders(h.recoverPanics(mux))
+	return h.securityHeaders(h.recoverPanics(h.verifySignedService(mux)))
 }
 
 func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
