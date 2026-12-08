@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -25,7 +26,11 @@ const (
 	deviceCookieName  = "nycu_wish_device"
 	maxBodyBytes      = 4096
 	maxAdminBodyBytes = 16 << 10
-	publicListLimit   = 24
+	// Public lists are paged: 24 wishes by default, at most 100 per request.
+	publicListLimit    = 24
+	maxPublicListLimit = 100
+	// Bounds the OFFSET scan; far more wishes than the pool will ever publish.
+	maxPublicListOffset = 100_000
 )
 
 type Handler struct {
@@ -138,18 +143,44 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid status")
 		return
 	}
+	limit, ok := queryInt(r, "limit", publicListLimit, 1, maxPublicListLimit)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid limit")
+		return
+	}
+	offset, ok := queryInt(r, "offset", 0, 0, maxPublicListOffset)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid offset")
+		return
+	}
 	actor, code, err := h.resolveActor(w, r, false)
 	if err != nil {
 		h.writeActorError(w, r, code, err)
 		return
 	}
-	items, err := h.store.List(r.Context(), actor.hash, status, publicListLimit)
+	items, total, err := h.store.List(r.Context(), actor.hash, status, limit, offset)
 	if err != nil {
 		h.internalError(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
-	writeJSON(w, http.StatusOK, map[string]any{"data": items})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"data": items,
+		"meta": map[string]int{"total": total, "limit": limit, "offset": offset},
+	})
+}
+
+// queryInt reads an optional non-negative integer query parameter.
+func queryInt(r *http.Request, name string, fallback, min, max int) (int, bool) {
+	raw := r.URL.Query().Get(name)
+	if raw == "" {
+		return fallback, true
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < min || value > max {
+		return 0, false
+	}
+	return value, true
 }
 
 func (h *Handler) events(w http.ResponseWriter, r *http.Request) {

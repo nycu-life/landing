@@ -14,8 +14,9 @@ type Store interface {
 	Ping(ctx context.Context) error
 	// Withdrawn wishes are invisible to every method except the database itself.
 	// List returns published wishes with the given status. actorHash may be nil,
-	// in which case supportedByMe is false for every wish.
-	List(ctx context.Context, actorHash []byte, status Status, limit int) ([]Wish, error)
+	// in which case supportedByMe is false for every wish. It returns one page
+	// (limit wishes after skipping offset) and the total across all pages.
+	List(ctx context.Context, actorHash []byte, status Status, limit, offset int) ([]Wish, int, error)
 	Create(ctx context.Context, input CreateInput) (Wish, error)
 	ToggleSupport(ctx context.Context, id string, actorHash []byte) (SupportResult, error)
 	// AdminList filters by visibility and, when status is non-empty, by status.

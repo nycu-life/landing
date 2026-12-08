@@ -25,6 +25,8 @@ type fakeStore struct {
 	updatedWish   *Wish
 	listActor     []byte
 	listStatus    Status
+	listLimit     int
+	listOffset    int
 	adminStatus   Status
 	ownItems      []Wish
 	ownActor      []byte
@@ -90,10 +92,12 @@ func (f *fakeAdminAuthenticator) Exchange(
 }
 
 func (f *fakeStore) Ping(context.Context) error { return nil }
-func (f *fakeStore) List(_ context.Context, actorHash []byte, status Status, _ int) ([]Wish, error) {
+func (f *fakeStore) List(_ context.Context, actorHash []byte, status Status, limit, offset int) ([]Wish, int, error) {
 	f.listActor = actorHash
 	f.listStatus = status
-	return f.items, nil
+	f.listLimit = limit
+	f.listOffset = offset
+	return f.items, len(f.items), nil
 }
 func (f *fakeStore) Create(_ context.Context, input CreateInput) (Wish, error) {
 	f.created = input
@@ -708,5 +712,40 @@ func TestCMSGateVouchesForSignedInAdminsToGhost(t *testing.T) {
 	_, withoutSecret := newGate()
 	if plain := gate(withoutSecret, true); plain.Code != http.StatusNoContent || plain.Header().Get(cmsIdentityHeader) != "" {
 		t.Fatalf("without a secret the gate returned %d with identity %q", plain.Code, plain.Header().Get(cmsIdentityHeader))
+	}
+}
+
+func TestPublicListPagesThroughOlderWishes(t *testing.T) {
+	store := &fakeStore{items: []Wish{{ID: "wish-1", Title: "希望校車可以看到即時位置", Category: CategoryTransport}}}
+	handler := testHandler(t, store)
+
+	recorder := requestJSON(t, handler, http.MethodGet, "/api/wishes", "")
+	if recorder.Code != http.StatusOK || store.listLimit != publicListLimit || store.listOffset != 0 {
+		t.Fatalf("default page returned %d with limit %d offset %d", recorder.Code, store.listLimit, store.listOffset)
+	}
+	var payload struct {
+		Data []Wish `json:"data"`
+		Meta struct {
+			Total  int `json:"total"`
+			Limit  int `json:"limit"`
+			Offset int `json:"offset"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Data) != 1 || payload.Meta.Total != 1 || payload.Meta.Limit != publicListLimit || payload.Meta.Offset != 0 {
+		t.Fatalf("unexpected page: %s", recorder.Body.String())
+	}
+
+	recorder = requestJSON(t, handler, http.MethodGet, "/api/wishes?limit=100&offset=48", "")
+	if recorder.Code != http.StatusOK || store.listLimit != 100 || store.listOffset != 48 {
+		t.Fatalf("older page returned %d with limit %d offset %d", recorder.Code, store.listLimit, store.listOffset)
+	}
+
+	for _, query := range []string{"limit=0", "limit=101", "limit=abc", "offset=-1", "offset=abc", "offset=100001"} {
+		if recorder := requestJSON(t, handler, http.MethodGet, "/api/wishes?"+query, ""); recorder.Code != http.StatusBadRequest {
+			t.Errorf("%s returned %d, want 400", query, recorder.Code)
+		}
 	}
 }

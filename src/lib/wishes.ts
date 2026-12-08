@@ -20,7 +20,7 @@ export type Wish = {
 	createdAt: string;
 };
 
-type WishListResponse = { data: Wish[] };
+type WishListResponse = { data: Wish[]; meta?: { total?: number } };
 type WishResponse = { data: Wish; meta?: { pending?: boolean } };
 type SupportResponse = { data: { supported: boolean; supportCount: number } };
 
@@ -47,15 +47,43 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	return payload as T;
 }
 
+/** Wishes the board shows first, and adds with every "load more". */
+export const wishPageSize = 24;
+/** The API's cap on `limit`. */
+const maxWishPageSize = 100;
+
+export type WishList = {
+	wishes: Wish[];
+	/** Every published wish with this status, including pages not loaded yet. */
+	total: number;
+};
+
+/**
+ * Loads the newest `count` wishes, walking the API's pages. An API that does
+ * not report a total (older deployments) is treated as having a single page.
+ */
 export async function listWishes(
 	status: WishStatus = 'open',
-	signal?: AbortSignal
-): Promise<Wish[]> {
-	const response = await request<WishListResponse>(
-		`/api/wishes?status=${encodeURIComponent(status)}`,
-		{ signal }
-	);
-	return response.data;
+	signal?: AbortSignal,
+	count: number = wishPageSize
+): Promise<WishList> {
+	const byId = new Map<string, Wish>();
+	let total = 0;
+	let offset = 0;
+	while (offset < count) {
+		const limit = Math.min(count - offset, maxWishPageSize);
+		const paging = offset === 0 && limit === wishPageSize ? '' : `&limit=${limit}&offset=${offset}`;
+		const response = await request<WishListResponse>(
+			`/api/wishes?status=${encodeURIComponent(status)}${paging}`,
+			{ signal }
+		);
+		// Pages can overlap when the pool changes between requests.
+		for (const wish of response.data) if (!byId.has(wish.id)) byId.set(wish.id, wish);
+		offset += response.data.length;
+		total = Math.max(response.meta?.total ?? 0, byId.size);
+		if (response.data.length < limit || offset >= total) break;
+	}
+	return { wishes: [...byId.values()], total };
 }
 
 export async function createWish(input: {

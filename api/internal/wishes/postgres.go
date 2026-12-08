@@ -36,8 +36,16 @@ const wishColumns = `w.id::text, w.title, w.detail, w.category, w.visibility,
 		       w.status, w.reply, w.replied_at, w.fulfilled_at,
 		       w.created_at, w.updated_at`
 
-func (s *PostgresStore) List(ctx context.Context, actorHash []byte, status Status, limit int) ([]Wish, error) {
+func (s *PostgresStore) List(ctx context.Context, actorHash []byte, status Status, limit, offset int) ([]Wish, int, error) {
+	var total int
+	if err := s.pool.QueryRow(ctx, `
+		SELECT count(*)::int FROM wishes w
+		WHERE w.visibility = 'published' AND w.status = $1::text AND w.withdrawn_at IS NULL`,
+		status).Scan(&total); err != nil {
+		return nil, 0, err
+	}
 	// Fulfilled wishes are listed by when they were fulfilled; open ones by age.
+	// The id tiebreak keeps pages stable when two wishes share a timestamp.
 	rows, err := s.pool.Query(ctx, `
 		SELECT `+wishColumns+`,
 		       (SELECT count(*) FROM wish_supports s WHERE s.wish_id = w.id)::int,
@@ -45,13 +53,17 @@ func (s *PostgresStore) List(ctx context.Context, actorHash []byte, status Statu
 		FROM wishes w
 		WHERE w.visibility = 'published' AND w.status = $2::text AND w.withdrawn_at IS NULL
 		ORDER BY CASE WHEN $2::text = 'fulfilled' THEN w.fulfilled_at END DESC NULLS LAST,
-		         w.created_at DESC
-		LIMIT $3`, actorHash, status, limit)
+		         w.created_at DESC, w.id DESC
+		LIMIT $3 OFFSET $4`, actorHash, status, limit, offset)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
-	return scanWishRows(rows)
+	items, err := scanWishRows(rows)
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
 }
 
 func (s *PostgresStore) Create(ctx context.Context, input CreateInput) (Wish, error) {

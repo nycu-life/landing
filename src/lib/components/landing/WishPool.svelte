@@ -10,6 +10,7 @@
 		listWishes,
 		toggleWishSupport,
 		wishCategories,
+		wishPageSize,
 		wishStatuses,
 		type Wish,
 		type WishCategory,
@@ -112,6 +113,12 @@
 	let lists = $state<Record<WishStatus, Wish[]>>({ open: [], fulfilled: [] });
 	let loaded = $state<Record<WishStatus, boolean>>({ open: false, fulfilled: false });
 	let failed = $state<Record<WishStatus, boolean>>({ open: false, fulfilled: false });
+	/* Paging: `totals` is how many wishes the API has, `wanted` how many the board
+	   has asked to show. "Load more" raises `wanted`; refreshes keep that many loaded. */
+	let totals = $state<Record<WishStatus, number>>({ open: 0, fulfilled: 0 });
+	let wanted = $state<Record<WishStatus, number>>({ open: wishPageSize, fulfilled: wishPageSize });
+	let loadingMore = $state<Record<WishStatus, boolean>>({ open: false, fulfilled: false });
+	let moreFailed = $state<Record<WishStatus, boolean>>({ open: false, fulfilled: false });
 	let activeTab = $state<WishStatus>('open');
 	let activeCategory = $state<WishCategory | 'all'>('all');
 	let title = $state('');
@@ -128,7 +135,9 @@
 
 	const wishes = $derived(lists[activeTab]);
 	const loading = $derived(!loaded[activeTab] && !failed[activeTab]);
-	const showFilters = $derived(wishes.length > 20);
+	const total = $derived(Math.max(totals[activeTab], wishes.length));
+	const hasMore = $derived(wishes.length < total);
+	const showFilters = $derived(total > 20);
 	const visibleWishes = $derived(
 		!showFilters || activeCategory === 'all'
 			? wishes
@@ -187,6 +196,7 @@
 		previewMode = dev && new URL(window.location.href).searchParams.get('wish-preview') === '1';
 		if (previewMode) {
 			lists = { open: previewWishes, fulfilled: previewFulfilledWishes };
+			totals = { open: previewWishes.length, fulfilled: previewFulfilledWishes.length };
 			loaded = { open: true, fulfilled: true };
 			return cleanup;
 		}
@@ -197,16 +207,29 @@
 			if (showError) showErrorFor[status] = true;
 			if (refreshing[status]) return;
 			refreshing[status] = true;
+			const count = wanted[status];
 			try {
-				lists[status] = await listWishes(status, controller.signal);
+				const result = await listWishes(status, controller.signal, count);
+				lists[status] = result.wishes;
+				totals[status] = result.total;
 				loaded[status] = true;
 				failed[status] = false;
+				moreFailed[status] = false;
 			} catch {
+				if (controller.signal.aborted) return;
 				// The board shows the failure (with a retry); the form keeps its own errors.
-				if (showErrorFor[status] && !controller.signal.aborted) failed[status] = true;
+				if (showErrorFor[status]) failed[status] = true;
+				// A failed "load more" keeps the wishes already shown and can be retried.
+				if (loadingMore[status]) {
+					moreFailed[status] = true;
+					wanted[status] = Math.max(wishPageSize, lists[status].length);
+				}
 			} finally {
 				refreshing[status] = false;
 				showErrorFor[status] = false;
+				// "Load more" arrived while a refresh was in flight: fetch the larger page now.
+				if (wanted[status] > count && !controller.signal.aborted) void fetchList(status, false);
+				else loadingMore[status] = false;
 			}
 		};
 		requestFetch = fetchList;
@@ -332,6 +355,15 @@
 	function focusComposer() {
 		titleInput?.scrollIntoView({ block: 'center' });
 		titleInput?.focus({ preventScroll: true });
+	}
+
+	function loadMore() {
+		const status = activeTab;
+		if (loadingMore[status] || !requestFetch) return;
+		loadingMore[status] = true;
+		moreFailed[status] = false;
+		wanted[status] = lists[status].length + wishPageSize;
+		void requestFetch(status, false);
 	}
 
 	function retryLoad() {
@@ -603,6 +635,26 @@
 							</div>
 						</article>
 					{/each}
+				</div>
+			{/if}
+
+			{#if hasMore && !loading && !failed[activeTab]}
+				<div class="wish-more">
+					<span class="wish-more-count" role="status"
+						>{m.wish_list_count({ shown: wishes.length, total })}</span
+					>
+					<button
+						type="button"
+						class="wish-retry"
+						aria-busy={loadingMore[activeTab]}
+						disabled={loadingMore[activeTab]}
+						onclick={loadMore}
+					>
+						{loadingMore[activeTab] ? m.wish_load_more_loading() : m.wish_load_more()}
+					</button>
+					{#if moreFailed[activeTab]}
+						<span class="wish-more-error" role="alert">{m.wish_error_load()}</span>
+					{/if}
 				</div>
 			{/if}
 		</div>
@@ -944,6 +996,30 @@
 	}
 	.wish-retry:hover {
 		background: var(--brand-soft);
+	}
+	.wish-retry:disabled {
+		opacity: 0.6;
+		cursor: progress;
+	}
+	/* Older wishes: a quiet count and one button under the board. */
+	.wish-more {
+		display: grid;
+		justify-items: center;
+		gap: 0.25rem;
+		margin-top: 1.5rem;
+		text-align: center;
+	}
+	.wish-more .wish-retry {
+		margin-top: 0.5rem;
+	}
+	.wish-more-count {
+		color: var(--muted);
+		font-size: 0.875rem;
+	}
+	.wish-more-error {
+		margin-top: 0.5rem;
+		color: #c2412d;
+		font-size: 0.875rem;
 	}
 	.wish-retry:focus-visible {
 		outline: 3px solid var(--brand);
@@ -1794,6 +1870,9 @@
 		color: var(--ink-soft);
 	}
 	:global(:root[data-theme='dark']) .wish-state.is-error strong {
+		color: #ff9c8a;
+	}
+	:global(:root[data-theme='dark']) .wish-more-error {
 		color: #ff9c8a;
 	}
 	:global(:root[data-theme='dark']) .wish-retry {

@@ -515,5 +515,8 @@
 
 	"install_title": "下載 NYCU LIFE",
 	"install_description": "選擇你的手機平台，下載 NYCU LIFE，讓校園生活更輕鬆。",
-	"install_home": "返回首頁"
+	"install_home": "返回首頁",
+	"wish_load_more": "看更多願望",
+	"wish_load_more_loading": "載入中…",
+	"wish_list_count": "已顯示 {shown} / {total} 個願望"
 }
