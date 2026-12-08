@@ -19,12 +19,17 @@ same page.
   `+1` count and fulfilled date. A team reply is shown as a
   "NYCU LIFE 團隊回覆" bubble on both fulfilled and open cards.
 - New wishes and `+1` counts are pushed to other open browsers immediately over
-  a same-origin Server-Sent Events stream. A 10-second refresh is retained as a
-  fallback when a proxy or temporary network cannot keep that stream open.
+  a same-origin Server-Sent Events stream. The page does not poll while that
+  stream is connected. It refreshes once when the stream reconnects, and falls
+  back to a 10-second refresh (only while the page is visible) when a proxy or
+  temporary network cannot keep the stream open.
 - The board shows the newest 24 wishes and a **看更多願望** (Show more wishes)
   button that loads 24 older ones at a time, with a "shown / total" count, so
   new wishes never push older ones out of reach. Live refreshes keep every
   loaded page up to date.
+- A **排序** (Sort by) control switches both tabs between **最新** (Newest, the
+  default) and **最多共鳴** (Most supported), so a well-supported older wish is
+  not buried under newer ones. The API does the sorting, across every page.
 - Category filters stay hidden until the pool has more than 20 public wishes.
   They filter the wishes loaded so far.
 - Every new wish is stored as `pending` and never appears publicly until an
@@ -284,6 +289,8 @@ signed request never grants admin access.
 `meta` is `{"total": 57, "limit": 24, "offset": 0}`, where `total` counts every
 published wish with that status. More pages exist while
 `offset + data.length < total`. An invalid `limit` or `offset` returns `400`.
+`sort` is `newest` (default) or `popular`, which lists the most supported
+wishes first and breaks ties by recency; any other value returns `400`.
 The pool can change between requests, so a client that pages should de-duplicate
 by `id`. `supportedByMe` needs the actor.
 

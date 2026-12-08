@@ -471,3 +471,43 @@ test('older wishes stay reachable through "show more"', async ({ page }) => {
 	await expect(pool.getByText('第 30 個願望', { exact: true })).toBeVisible();
 	await expect(pool.getByRole('button', { name: '看更多願望' })).toHaveCount(0);
 });
+
+test('wishes can be sorted by support', async ({ page }) => {
+	const all = Array.from({ length: 3 }, (_, index) => ({
+		...seedWishes[0],
+		id: `wish-${index}`,
+		title: `第 ${index + 1} 個願望`,
+		supportCount: (index + 1) * 10
+	}));
+	const requests: string[] = [];
+	await page.route('**/api/wishes**', (route) => {
+		const url = new URL(route.request().url());
+		if (url.pathname === '/api/wishes/events') {
+			return route.fulfill({
+				status: 200,
+				headers: { 'Content-Type': 'text/event-stream' },
+				body: ': connected\n\n'
+			});
+		}
+		requests.push(url.search);
+		const popular = url.searchParams.get('sort') === 'popular';
+		return route.fulfill({
+			json: { data: popular ? [...all].reverse() : all, meta: { total: all.length } }
+		});
+	});
+
+	await page.goto('/wishpool/');
+	const pool = page.locator('#wishes');
+	const titles = pool.locator('.wish-card-title');
+	await expect(titles).toHaveText(['第 1 個願望', '第 2 個願望', '第 3 個願望']);
+
+	const sort = pool.getByRole('group', { name: '排序' });
+	await expect(sort.getByRole('button', { name: '最新' })).toHaveAttribute('aria-pressed', 'true');
+	await sort.getByRole('button', { name: '最多共鳴' }).click();
+	await expect(titles).toHaveText(['第 3 個願望', '第 2 個願望', '第 1 個願望']);
+	await expect(sort.getByRole('button', { name: '最多共鳴' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	expect(requests.at(-1)).toContain('sort=popular');
+});

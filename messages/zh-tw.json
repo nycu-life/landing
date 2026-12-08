@@ -518,5 +518,8 @@
 	"install_home": "返回首頁",
 	"wish_load_more": "看更多願望",
 	"wish_load_more_loading": "載入中…",
-	"wish_list_count": "已顯示 {shown} / {total} 個願望"
+	"wish_list_count": "已顯示 {shown} / {total} 個願望",
+	"wish_sort_label": "排序",
+	"wish_sort_newest": "最新",
+	"wish_sort_popular": "最多共鳴"
 }

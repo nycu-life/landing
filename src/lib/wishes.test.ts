@@ -69,6 +69,12 @@ describe('public wish API', () => {
 			'/api/wishes?status=open&limit=20&offset=100'
 		]);
 
+		fetchMock.mockClear();
+		await listWishes('open', undefined, 24, 'popular');
+		expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+			'/api/wishes?status=open&sort=popular'
+		]);
+
 		const everything = await listWishes('open', undefined, 500);
 		expect(everything.wishes).toHaveLength(130);
 	});

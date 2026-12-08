@@ -26,6 +26,7 @@ type fakeStore struct {
 	listActor     []byte
 	listStatus    Status
 	listLimit     int
+	listSort      Sort
 	listOffset    int
 	adminStatus   Status
 	ownItems      []Wish
@@ -92,7 +93,8 @@ func (f *fakeAdminAuthenticator) Exchange(
 }
 
 func (f *fakeStore) Ping(context.Context) error { return nil }
-func (f *fakeStore) List(_ context.Context, actorHash []byte, status Status, limit, offset int) ([]Wish, int, error) {
+func (f *fakeStore) List(_ context.Context, actorHash []byte, status Status, sort Sort, limit, offset int) ([]Wish, int, error) {
+	f.listSort = sort
 	f.listActor = actorHash
 	f.listStatus = status
 	f.listLimit = limit
@@ -743,7 +745,15 @@ func TestPublicListPagesThroughOlderWishes(t *testing.T) {
 		t.Fatalf("older page returned %d with limit %d offset %d", recorder.Code, store.listLimit, store.listOffset)
 	}
 
-	for _, query := range []string{"limit=0", "limit=101", "limit=abc", "offset=-1", "offset=abc", "offset=100001"} {
+	if store.listSort != SortNewest {
+		t.Fatalf("default sort was %q", store.listSort)
+	}
+	recorder = requestJSON(t, handler, http.MethodGet, "/api/wishes?sort=popular", "")
+	if recorder.Code != http.StatusOK || store.listSort != SortPopular {
+		t.Fatalf("popular list returned %d with sort %q", recorder.Code, store.listSort)
+	}
+
+	for _, query := range []string{"sort=oldest", "limit=0", "limit=101", "limit=abc", "offset=-1", "offset=abc", "offset=100001"} {
 		if recorder := requestJSON(t, handler, http.MethodGet, "/api/wishes?"+query, ""); recorder.Code != http.StatusBadRequest {
 			t.Errorf("%s returned %d, want 400", query, recorder.Code)
 		}

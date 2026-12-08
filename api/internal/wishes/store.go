@@ -16,7 +16,8 @@ type Store interface {
 	// List returns published wishes with the given status. actorHash may be nil,
 	// in which case supportedByMe is false for every wish. It returns one page
 	// (limit wishes after skipping offset) and the total across all pages.
-	List(ctx context.Context, actorHash []byte, status Status, limit, offset int) ([]Wish, int, error)
+	// SortPopular lists the most supported wishes first instead of the newest.
+	List(ctx context.Context, actorHash []byte, status Status, sort Sort, limit, offset int) ([]Wish, int, error)
 	Create(ctx context.Context, input CreateInput) (Wish, error)
 	ToggleSupport(ctx context.Context, id string, actorHash []byte) (SupportResult, error)
 	// AdminList filters by visibility and, when status is non-empty, by status.

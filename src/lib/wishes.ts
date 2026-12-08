@@ -47,6 +47,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	return payload as T;
 }
 
+export const wishSorts = ['newest', 'popular'] as const;
+/** `newest` lists the latest wishes first; `popular` the most supported. */
+export type WishSort = (typeof wishSorts)[number];
+
 /** Wishes the board shows first, and adds with every "load more". */
 export const wishPageSize = 24;
 /** The API's cap on `limit`. */
@@ -65,8 +69,10 @@ export type WishList = {
 export async function listWishes(
 	status: WishStatus = 'open',
 	signal?: AbortSignal,
-	count: number = wishPageSize
+	count: number = wishPageSize,
+	sort: WishSort = 'newest'
 ): Promise<WishList> {
+	const order = sort === 'newest' ? '' : `&sort=${encodeURIComponent(sort)}`;
 	const byId = new Map<string, Wish>();
 	let total = 0;
 	let offset = 0;
@@ -74,7 +80,7 @@ export async function listWishes(
 		const limit = Math.min(count - offset, maxWishPageSize);
 		const paging = offset === 0 && limit === wishPageSize ? '' : `&limit=${limit}&offset=${offset}`;
 		const response = await request<WishListResponse>(
-			`/api/wishes?status=${encodeURIComponent(status)}${paging}`,
+			`/api/wishes?status=${encodeURIComponent(status)}${order}${paging}`,
 			{ signal }
 		);
 		// Pages can overlap when the pool changes between requests.

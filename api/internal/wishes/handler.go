@@ -143,6 +143,14 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid status")
 		return
 	}
+	sort := Sort(r.URL.Query().Get("sort"))
+	if sort == "" {
+		sort = SortNewest
+	}
+	if !sort.Valid() {
+		writeError(w, http.StatusBadRequest, "invalid sort")
+		return
+	}
 	limit, ok := queryInt(r, "limit", publicListLimit, 1, maxPublicListLimit)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "invalid limit")
@@ -158,7 +166,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		h.writeActorError(w, r, code, err)
 		return
 	}
-	items, total, err := h.store.List(r.Context(), actor.hash, status, limit, offset)
+	items, total, err := h.store.List(r.Context(), actor.hash, status, sort, limit, offset)
 	if err != nil {
 		h.internalError(w, r, err)
 		return

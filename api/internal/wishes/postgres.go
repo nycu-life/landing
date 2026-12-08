@@ -36,7 +36,7 @@ const wishColumns = `w.id::text, w.title, w.detail, w.category, w.visibility,
 		       w.status, w.reply, w.replied_at, w.fulfilled_at,
 		       w.created_at, w.updated_at`
 
-func (s *PostgresStore) List(ctx context.Context, actorHash []byte, status Status, limit, offset int) ([]Wish, int, error) {
+func (s *PostgresStore) List(ctx context.Context, actorHash []byte, status Status, sort Sort, limit, offset int) ([]Wish, int, error) {
 	var total int
 	if err := s.pool.QueryRow(ctx, `
 		SELECT count(*)::int FROM wishes w
@@ -46,15 +46,20 @@ func (s *PostgresStore) List(ctx context.Context, actorHash []byte, status Statu
 	}
 	// Fulfilled wishes are listed by when they were fulfilled; open ones by age.
 	// The id tiebreak keeps pages stable when two wishes share a timestamp.
+	// Popular order puts the most supported wishes first and falls back to the
+	// same recency order for ties.
 	rows, err := s.pool.Query(ctx, `
-		SELECT `+wishColumns+`,
-		       (SELECT count(*) FROM wish_supports s WHERE s.wish_id = w.id)::int,
+		SELECT `+wishColumns+`, supports.total,
 		       EXISTS(SELECT 1 FROM wish_supports s WHERE s.wish_id = w.id AND s.actor_hash = $1)
 		FROM wishes w
+		CROSS JOIN LATERAL (
+			SELECT count(*)::int AS total FROM wish_supports s WHERE s.wish_id = w.id
+		) supports
 		WHERE w.visibility = 'published' AND w.status = $2::text AND w.withdrawn_at IS NULL
-		ORDER BY CASE WHEN $2::text = 'fulfilled' THEN w.fulfilled_at END DESC NULLS LAST,
+		ORDER BY CASE WHEN $5::boolean THEN supports.total END DESC NULLS LAST,
+		         CASE WHEN $2::text = 'fulfilled' THEN w.fulfilled_at END DESC NULLS LAST,
 		         w.created_at DESC, w.id DESC
-		LIMIT $3 OFFSET $4`, actorHash, status, limit, offset)
+		LIMIT $3 OFFSET $4`, actorHash, status, limit, offset, sort == SortPopular)
 	if err != nil {
 		return nil, 0, err
 	}
