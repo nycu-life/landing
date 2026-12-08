@@ -10,9 +10,12 @@
 		listWishes,
 		toggleWishSupport,
 		wishCategories,
+		wishPageSize,
+		wishSorts,
 		wishStatuses,
 		type Wish,
 		type WishCategory,
+		type WishSort,
 		type WishStatus
 	} from '$lib/wishes';
 
@@ -112,7 +115,19 @@
 	let lists = $state<Record<WishStatus, Wish[]>>({ open: [], fulfilled: [] });
 	let loaded = $state<Record<WishStatus, boolean>>({ open: false, fulfilled: false });
 	let failed = $state<Record<WishStatus, boolean>>({ open: false, fulfilled: false });
+	/* Paging: `totals` is how many wishes the API has, `wanted` how many the board
+	   has asked to show. "Load more" raises `wanted`; refreshes keep that many loaded. */
+	let totals = $state<Record<WishStatus, number>>({ open: 0, fulfilled: 0 });
+	let wanted = $state<Record<WishStatus, number>>({ open: wishPageSize, fulfilled: wishPageSize });
+	let loadingMore = $state<Record<WishStatus, boolean>>({ open: false, fulfilled: false });
+	let moreFailed = $state<Record<WishStatus, boolean>>({ open: false, fulfilled: false });
 	let activeTab = $state<WishStatus>('open');
+	/* Sort order for both tabs. `shownSort` is the order each loaded list is in, so a
+	   failed switch can fall back to it. */
+	let sort = $state<WishSort>('newest');
+	let sortFailed = $state(false);
+	const shownSort: Record<WishStatus, WishSort> = { open: 'newest', fulfilled: 'newest' };
+	let requestRefresh: (() => void) | undefined;
 	let activeCategory = $state<WishCategory | 'all'>('all');
 	let title = $state('');
 	let detail = $state('');
@@ -128,12 +143,23 @@
 
 	const wishes = $derived(lists[activeTab]);
 	const loading = $derived(!loaded[activeTab] && !failed[activeTab]);
-	const showFilters = $derived(wishes.length > 20);
+	const total = $derived(Math.max(totals[activeTab], wishes.length));
+	const hasMore = $derived(wishes.length < total);
+	const showFilters = $derived(total > 20);
+	const showSort = $derived(total > 1);
+	// The API sorts; the frontend-only preview has no API, so it sorts locally.
+	const sortedWishes = $derived(
+		previewMode && sort === 'popular'
+			? [...wishes].sort((a, b) => b.supportCount - a.supportCount)
+			: wishes
+	);
 	const visibleWishes = $derived(
 		!showFilters || activeCategory === 'all'
-			? wishes
-			: wishes.filter((wish) => wish.category === activeCategory)
+			? sortedWishes
+			: sortedWishes.filter((wish) => wish.category === activeCategory)
 	);
+	const sortLabel = (value: WishSort) =>
+		value === 'popular' ? m.wish_sort_popular() : m.wish_sort_newest();
 
 	const categoryLabel = (value: WishCategory | 'all') => {
 		if (value === 'all') return m.wish_category_all();
@@ -187,6 +213,7 @@
 		previewMode = dev && new URL(window.location.href).searchParams.get('wish-preview') === '1';
 		if (previewMode) {
 			lists = { open: previewWishes, fulfilled: previewFulfilledWishes };
+			totals = { open: previewWishes.length, fulfilled: previewFulfilledWishes.length };
 			loaded = { open: true, fulfilled: true };
 			return cleanup;
 		}
@@ -197,16 +224,38 @@
 			if (showError) showErrorFor[status] = true;
 			if (refreshing[status]) return;
 			refreshing[status] = true;
+			const count = wanted[status];
+			const order = sort;
 			try {
-				lists[status] = await listWishes(status, controller.signal);
+				const result = await listWishes(status, controller.signal, count, order);
+				lists[status] = result.wishes;
+				shownSort[status] = order;
+				if (order === sort) sortFailed = false;
+				totals[status] = result.total;
 				loaded[status] = true;
 				failed[status] = false;
+				moreFailed[status] = false;
 			} catch {
+				if (controller.signal.aborted) return;
 				// The board shows the failure (with a retry); the form keeps its own errors.
-				if (showErrorFor[status] && !controller.signal.aborted) failed[status] = true;
+				if (showErrorFor[status]) failed[status] = true;
+				// A failed "load more" keeps the wishes already shown and can be retried.
+				if (loadingMore[status]) {
+					moreFailed[status] = true;
+					wanted[status] = Math.max(wishPageSize, lists[status].length);
+				}
+				// A failed sort switch goes back to the order the board still shows.
+				if (loaded[status] && order === sort && order !== shownSort[status]) {
+					sort = shownSort[status];
+					sortFailed = true;
+				}
 			} finally {
 				refreshing[status] = false;
 				showErrorFor[status] = false;
+				// "Load more" or a sort switch arrived while a request was in flight: fetch again.
+				if ((wanted[status] > count || sort !== order) && !controller.signal.aborted)
+					void fetchList(status, false);
+				else loadingMore[status] = false;
 			}
 		};
 		requestFetch = fetchList;
@@ -216,11 +265,25 @@
 				if (status === 'open' || loaded[status]) void fetchList(status, false);
 			}
 		};
+		requestRefresh = refresh;
 		void fetchList('open', true);
-		liveUpdates = new EventSource('/api/wishes/events');
-		liveUpdates.addEventListener('wishes', refresh);
-		// A quiet fallback covers proxies or temporary networks that cannot keep SSE open.
-		fallbackRefresh = setInterval(refresh, 10_000);
+		// The event stream says when the lists changed, so the page does not poll while
+		// it is connected. Events missed during a dropped connection are covered by one
+		// refresh when the stream reconnects.
+		const stream = new EventSource('/api/wishes/events');
+		liveUpdates = stream;
+		let dropped = false;
+		stream.addEventListener('wishes', refresh);
+		stream.addEventListener('error', () => (dropped = true));
+		stream.addEventListener('open', () => {
+			if (dropped) refresh();
+			dropped = false;
+		});
+		// Fallback for proxies or networks that cannot keep the stream open: poll only
+		// while it is down and the page is visible.
+		fallbackRefresh = setInterval(() => {
+			if (stream.readyState !== EventSource.OPEN && !document.hidden) refresh();
+		}, 10_000);
 		return cleanup;
 	});
 
@@ -332,6 +395,22 @@
 	function focusComposer() {
 		titleInput?.scrollIntoView({ block: 'center' });
 		titleInput?.focus({ preventScroll: true });
+	}
+
+	function loadMore() {
+		const status = activeTab;
+		if (loadingMore[status] || !requestFetch) return;
+		loadingMore[status] = true;
+		moreFailed[status] = false;
+		wanted[status] = lists[status].length + wishPageSize;
+		void requestFetch(status, false);
+	}
+
+	function selectSort(value: WishSort) {
+		if (value === sort) return;
+		sort = value;
+		sortFailed = false;
+		requestRefresh?.();
 	}
 
 	function retryLoad() {
@@ -466,18 +545,40 @@
 				<p class="wish-board-lede">{m.wish_fulfilled_lede()}</p>
 			{/if}
 
-			{#if showFilters}
-				<div class="wish-filter" aria-label={m.wish_filter_label()}>
-					{#each ['all', ...wishCategories] as option (option)}
-						<button
-							type="button"
-							class:active={activeCategory === option}
-							aria-pressed={activeCategory === option}
-							onclick={() => (activeCategory = option as WishCategory | 'all')}
-						>
-							{categoryLabel(option as WishCategory | 'all')}
-						</button>
-					{/each}
+			{#if showFilters || showSort}
+				<div class="wish-tools">
+					{#if showFilters}
+						<div class="wish-filter" role="group" aria-label={m.wish_filter_label()}>
+							{#each ['all', ...wishCategories] as option (option)}
+								<button
+									type="button"
+									class:active={activeCategory === option}
+									aria-pressed={activeCategory === option}
+									onclick={() => (activeCategory = option as WishCategory | 'all')}
+								>
+									{categoryLabel(option as WishCategory | 'all')}
+								</button>
+							{/each}
+						</div>
+					{/if}
+					{#if showSort}
+						<div class="wish-sort" role="group" aria-label={m.wish_sort_label()}>
+							<span class="wish-sort-label" aria-hidden="true">{m.wish_sort_label()}</span>
+							{#each wishSorts as option (option)}
+								<button
+									type="button"
+									class:active={sort === option}
+									aria-pressed={sort === option}
+									onclick={() => selectSort(option)}
+								>
+									{sortLabel(option)}
+								</button>
+							{/each}
+						</div>
+					{/if}
+					{#if sortFailed}
+						<span class="wish-more-error wish-sort-error" role="alert">{m.wish_error_load()}</span>
+					{/if}
 				</div>
 			{/if}
 
@@ -603,6 +704,26 @@
 							</div>
 						</article>
 					{/each}
+				</div>
+			{/if}
+
+			{#if hasMore && !loading && !failed[activeTab]}
+				<div class="wish-more">
+					<span class="wish-more-count" role="status"
+						>{m.wish_list_count({ shown: wishes.length, total })}</span
+					>
+					<button
+						type="button"
+						class="wish-retry"
+						aria-busy={loadingMore[activeTab]}
+						disabled={loadingMore[activeTab]}
+						onclick={loadMore}
+					>
+						{loadingMore[activeTab] ? m.wish_load_more_loading() : m.wish_load_more()}
+					</button>
+					{#if moreFailed[activeTab]}
+						<span class="wish-more-error" role="alert">{m.wish_error_load()}</span>
+					{/if}
 				</div>
 			{/if}
 		</div>
@@ -800,7 +921,7 @@
 		padding-top: 1.4rem;
 		border-top: 1px solid var(--line);
 	}
-	.wish-filter button {
+	:is(.wish-filter, .wish-sort) button {
 		border: 1px solid var(--line);
 		border-radius: 999px;
 		padding: 0.45rem 0.95rem;
@@ -813,11 +934,11 @@
 			color 0.15s ease,
 			border-color 0.15s ease;
 	}
-	.wish-filter button:hover {
+	:is(.wish-filter, .wish-sort) button:hover {
 		border-color: var(--line-strong);
 		color: var(--ink);
 	}
-	.wish-filter button.active {
+	:is(.wish-filter, .wish-sort) button.active {
 		border-color: var(--ink);
 		background: var(--ink);
 		color: var(--surface);
@@ -830,8 +951,34 @@
 		gap: 0.8rem;
 		margin-top: 1.1rem;
 	}
-	.wish-filter + .wish-list {
+	.wish-tools + .wish-list {
 		margin-top: 0;
+	}
+	/* Category filter on the left, sort order on the right; they stack when narrow. */
+	.wish-tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1.5rem;
+	}
+	.wish-sort {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		margin-left: auto;
+	}
+	.wish-sort-label {
+		margin-right: 0.2rem;
+		color: var(--ink-soft);
+		font-size: 0.82rem;
+		font-weight: 600;
+	}
+	.wish-sort-error {
+		flex-basis: 100%;
+		margin-top: 0;
+		text-align: right;
 	}
 	.wish-card {
 		display: grid;
@@ -944,6 +1091,30 @@
 	}
 	.wish-retry:hover {
 		background: var(--brand-soft);
+	}
+	.wish-retry:disabled {
+		opacity: 0.6;
+		cursor: progress;
+	}
+	/* Older wishes: a quiet count and one button under the board. */
+	.wish-more {
+		display: grid;
+		justify-items: center;
+		gap: 0.25rem;
+		margin-top: 1.5rem;
+		text-align: center;
+	}
+	.wish-more .wish-retry {
+		margin-top: 0.5rem;
+	}
+	.wish-more-count {
+		color: var(--muted);
+		font-size: 0.875rem;
+	}
+	.wish-more-error {
+		margin-top: 0.5rem;
+		color: #c2412d;
+		font-size: 0.875rem;
 	}
 	.wish-retry:focus-visible {
 		outline: 3px solid var(--brand);
@@ -1223,13 +1394,13 @@
 		padding: 0;
 		border: 0;
 	}
-	.wish-filter button {
+	:is(.wish-filter, .wish-sort) button {
 		border: 1.5px solid #2462ff;
 		background: #fff;
 		color: #123cff;
 		font-weight: 650;
 	}
-	.wish-filter button.active {
+	:is(.wish-filter, .wish-sort) button.active {
 		border-color: #123cff;
 		background: #3136ff;
 		color: #fff;
@@ -1616,7 +1787,7 @@
 		.wish-card-detail summary::after,
 		.wish-card,
 		.wish-card.is-new,
-		.wish-filter button,
+		:is(.wish-filter, .wish-sort) button,
 		.wish-tabs button {
 			animation: none;
 			transition: none;
@@ -1753,12 +1924,12 @@
 		border-color: rgba(143, 168, 255, 0.5);
 	}
 	:global(:root[data-theme='dark']) .wish-card-category,
-	:global(:root[data-theme='dark']) .wish-filter button {
+	:global(:root[data-theme='dark']) :is(.wish-filter, .wish-sort) button {
 		border-color: #8aa9ff;
 		background: transparent;
 		color: #c3d2ff;
 	}
-	:global(:root[data-theme='dark']) .wish-filter button.active {
+	:global(:root[data-theme='dark']) :is(.wish-filter, .wish-sort) button.active {
 		border-color: #8aa9ff;
 		background: #3d4dff;
 		color: #fff;
@@ -1794,6 +1965,9 @@
 		color: var(--ink-soft);
 	}
 	:global(:root[data-theme='dark']) .wish-state.is-error strong {
+		color: #ff9c8a;
+	}
+	:global(:root[data-theme='dark']) .wish-more-error {
 		color: #ff9c8a;
 	}
 	:global(:root[data-theme='dark']) .wish-retry {

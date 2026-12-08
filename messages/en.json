@@ -515,5 +515,11 @@
 
 	"install_title": "Download NYCU LIFE",
 	"install_description": "Choose your mobile platform and get NYCU LIFE for an easier campus life.",
-	"install_home": "Back to home"
+	"install_home": "Back to home",
+	"wish_load_more": "Show more wishes",
+	"wish_load_more_loading": "Loading…",
+	"wish_list_count": "Showing {shown} of {total} wishes",
+	"wish_sort_label": "Sort by",
+	"wish_sort_newest": "Newest",
+	"wish_sort_popular": "Most supported"
 }

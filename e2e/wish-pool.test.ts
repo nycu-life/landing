@@ -443,3 +443,71 @@ test('wish card frames grow with long team replies instead of clipping them', as
 		});
 	}
 });
+
+test('older wishes stay reachable through "show more"', async ({ page }) => {
+	const all = Array.from({ length: 30 }, (_, index) => ({
+		...seedWishes[index % seedWishes.length],
+		id: `wish-${index}`,
+		title: `第 ${index + 1} 個願望`
+	}));
+	await page.route('**/api/wishes**', (route) => {
+		const url = new URL(route.request().url());
+		if (url.pathname !== '/api/wishes') return route.abort();
+		const limit = Number(url.searchParams.get('limit') ?? 24);
+		const offset = Number(url.searchParams.get('offset') ?? 0);
+		return route.fulfill({
+			json: { data: all.slice(offset, offset + limit), meta: { total: all.length, limit, offset } }
+		});
+	});
+
+	await page.goto('/wishpool/');
+	const pool = page.locator('#wishes');
+	await expect(pool.locator('.wish-list .wish-card')).toHaveCount(24);
+	await expect(pool.getByText('第 30 個願望', { exact: true })).toHaveCount(0);
+	await expect(pool.getByText('已顯示 24 / 30 個願望')).toBeVisible();
+
+	await pool.getByRole('button', { name: '看更多願望' }).click();
+	await expect(pool.locator('.wish-list .wish-card')).toHaveCount(30);
+	await expect(pool.getByText('第 30 個願望', { exact: true })).toBeVisible();
+	await expect(pool.getByRole('button', { name: '看更多願望' })).toHaveCount(0);
+});
+
+test('wishes can be sorted by support', async ({ page }) => {
+	const all = Array.from({ length: 3 }, (_, index) => ({
+		...seedWishes[0],
+		id: `wish-${index}`,
+		title: `第 ${index + 1} 個願望`,
+		supportCount: (index + 1) * 10
+	}));
+	const requests: string[] = [];
+	await page.route('**/api/wishes**', (route) => {
+		const url = new URL(route.request().url());
+		if (url.pathname === '/api/wishes/events') {
+			return route.fulfill({
+				status: 200,
+				headers: { 'Content-Type': 'text/event-stream' },
+				body: ': connected\n\n'
+			});
+		}
+		requests.push(url.search);
+		const popular = url.searchParams.get('sort') === 'popular';
+		return route.fulfill({
+			json: { data: popular ? [...all].reverse() : all, meta: { total: all.length } }
+		});
+	});
+
+	await page.goto('/wishpool/');
+	const pool = page.locator('#wishes');
+	const titles = pool.locator('.wish-card-title');
+	await expect(titles).toHaveText(['第 1 個願望', '第 2 個願望', '第 3 個願望']);
+
+	const sort = pool.getByRole('group', { name: '排序' });
+	await expect(sort.getByRole('button', { name: '最新' })).toHaveAttribute('aria-pressed', 'true');
+	await sort.getByRole('button', { name: '最多共鳴' }).click();
+	await expect(titles).toHaveText(['第 3 個願望', '第 2 個願望', '第 1 個願望']);
+	await expect(sort.getByRole('button', { name: '最多共鳴' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	expect(requests.at(-1)).toContain('sort=popular');
+});

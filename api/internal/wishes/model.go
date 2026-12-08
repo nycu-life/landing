@@ -57,6 +57,18 @@ func (s Status) Valid() bool {
 	}
 }
 
+// Sort orders the public list.
+type Sort string
+
+const (
+	SortNewest  Sort = "newest"
+	SortPopular Sort = "popular"
+)
+
+func (s Sort) Valid() bool {
+	return s == SortNewest || s == SortPopular
+}
+
 // MaxReplyLength bounds the team reply in Unicode code points.
 const MaxReplyLength = 1000
 
