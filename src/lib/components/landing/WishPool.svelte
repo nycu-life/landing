@@ -1053,6 +1053,12 @@
 		}
 	}
 
+	/* The steps only join the sticky column where the form leaves room for all of them. */
+	@media (max-width: 999px), (max-height: 1079px) {
+		.wish-how {
+			display: none;
+		}
+	}
 	@media (max-width: 999px) {
 		.wish-pool {
 			grid-template-columns: minmax(0, 1fr);
@@ -1061,9 +1067,6 @@
 			position: static;
 			max-height: none;
 			overflow: visible;
-		}
-		.wish-how {
-			display: none;
 		}
 	}
 	@media (max-width: 620px) {

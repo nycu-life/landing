@@ -866,6 +866,10 @@
 		color: var(--brand);
 		box-shadow: var(--shadow-soft);
 	}
+	:global(html[data-theme='dark']) .visibility-tabs button.active {
+		background: var(--brand);
+		color: var(--base);
+	}
 	.admin-search {
 		position: relative;
 		width: min(100%, 20rem);

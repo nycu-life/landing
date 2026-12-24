@@ -680,3 +680,23 @@ test('a failed sort switch stops asking and tells why the order went back', asyn
 	expect(requests).toBeLessThanOrEqual(4);
 	await expect(page.locator('.wish-sort-error')).toBeVisible();
 });
+
+test('the side column shows everything it holds on laptop and desktop screens', async ({
+	page
+}) => {
+	await page.route('**/api/wishes**', (route) => route.fulfill({ json: { data: seedWishes } }));
+	for (const height of [800, 900, 1080, 1200])
+		for (const locale of ['zh-tw', 'en']) {
+			await page.setViewportSize({ width: 1440, height });
+			await page.goto('/wishpool/');
+			await page.evaluate((value) => {
+				document.cookie = `PARAGLIDE_LOCALE=${value}; path=/`;
+			}, locale);
+			await page.reload();
+			await expect(page.locator('.wish-card')).toHaveCount(4);
+			const hidden = await page
+				.locator('.wish-side')
+				.evaluate((side) => side.scrollHeight - side.clientHeight);
+			expect.soft(hidden, `${height}/${locale}`).toBeLessThanOrEqual(1);
+		}
+});
