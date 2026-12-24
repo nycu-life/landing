@@ -428,7 +428,9 @@
 		<div class="list-heading">
 			<div>
 				<span>{visibilityLabel(visibility)}</span>
-				<strong>{loading || (loadFailed && wishes.length === 0) ? '–' : filteredWishes.length}</strong>
+				<strong
+					>{loading || (loadFailed && wishes.length === 0) ? '–' : filteredWishes.length}</strong
+				>
 			</div>
 			<p>{m.wish_admin_list_hint()}</p>
 		</div>
