@@ -15,7 +15,9 @@
                 {{!-- Keep the opening focused on the artwork; retain editable copy for assistive technology. --}}
                 {{#foreach pages}}<div class="hero-copy sr-only"><h1><span>NYCU LIFE — </span>{{title}}</h1>{{content}}</div>{{/foreach}}
             {{/get}}
-            <div class="scroll-hint">{{copy 'story_scroll_cue'}} ↓</div>
+            {{!-- The original scroll cue under the machine carries the same editable line, so a first
+                 visit says what this is without drawing over the artwork. --}}
+            {{#get "pages" filter="slug:theme-[[locale]]-hero" limit="1"}}{{#foreach pages}}<div class="scroll-hint" aria-hidden="true"><strong>{{title}}</strong><span>{{copy 'story_scroll_cue'}} ↓</span></div>{{/foreach}}{{/get}}
         </section>
         <section id="about" class="story-scene about-scene" aria-label="{{copy 'story_about_label'}}">
             <div class="section-shell about-shell">
@@ -72,8 +74,8 @@
         {{#foreach pages}}
         <section id="join" class="story-scene join-scene" aria-label="{{copy 'story_join_label'}}" data-recruiting="{{#has tag='#recruiting'}}open{{else}}closed{{/has}}">
             <div class="section-shell join-shell">
-                <div class="join-head"><span class="eyebrow">{{copy 'story_join_eyebrow'}}</span><h2>{{title}}</h2>{{content}}</div>
-                <ul class="join-cards">
+                <div class="join-head"><span class="eyebrow">{{copy 'story_join_eyebrow'}}</span><h2>{{title}}</h2>{{content}}{{#has tag='#recruiting'}}{{else}}<a class="join-next" href="/news/">{{copy 'story_join_closed_next'}} <span aria-hidden="true">→</span></a>{{/has}}</div>
+                <ul class="join-cards" tabindex="0" aria-label="{{copy 'story_join_label'}}">
                     {{#get "pages" filter="tag:hash-theme-role-[[locale]]" order="published_at asc" limit="100"}}
                         {{#foreach pages}}<li class="join-card"><span class="join-stamp"><span>{{copy 'story_join_stamp_term'}}</span><span>{{copy 'story_join_stamp_semester'}}</span><strong>{{copy 'story_join_stamp_closed'}}</strong></span><h3>{{title}}</h3><p class="join-card-hook">{{custom_excerpt}}</p><div class="join-card-desc">{{content}}</div></li>{{/foreach}}
                     {{/get}}

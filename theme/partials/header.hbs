@@ -1,3 +1,4 @@
+<a class='skip-link' href='#main-content'>{{copy 'skip_to_content'}}</a>
 <header class='topbar'>
 	<a class='topbar-brand' href='[[prefix]]/' aria-label='{{copy "menu_home"}}'>
 		<img class='logo-light' src='{{asset "brand/logo-horizontal-blue.svg"}}' alt='NYCU LIFE' />
@@ -5,6 +6,7 @@
 	</a>
 	<nav class='topbar-nav' aria-label='{{copy "nav_aria"}}'>[[navigation]]</nav>
 	<div class='topbar-actions'>
+		<a class='download-link' href='/install/'>{{copy 'nav_download'}}</a>
 		<a class='sticker-link' href='/wishpool/'>
 			<span class='sticker-art' aria-hidden='true'>
 				<img
@@ -22,7 +24,7 @@
 			<span class='sticker-label'>{{copy 'nav_wishpool'}} ✦</span>
 		</a>
 		<div class='topbar-controls'>
-<div class="locale" role="group" aria-label="{{copy 'nav_locale'}}"><a class="locale-option" href="/" data-locale-switch="zh-tw" aria-pressed="[[zhCurrent]]">{{copy 'nav_locale_zh'}}</a><a class="locale-option" href="/en/" data-locale-switch="en" aria-pressed="[[enCurrent]]">{{copy 'nav_locale_en'}}</a></div>
+<div class="locale" role="group" aria-label="{{copy 'nav_locale'}}"><a class="locale-option" href="/" data-locale-switch="zh-tw" aria-current="[[zhCurrent]]">{{copy 'nav_locale_zh'}}</a><a class="locale-option" href="/en/" data-locale-switch="en" aria-current="[[enCurrent]]">{{copy 'nav_locale_en'}}</a></div>
 			<button
 				class='theme-toggle'
 				type='button'
@@ -38,14 +40,17 @@
 			aria-expanded='false'
 			aria-controls='topbar-menu'
 			aria-label='{{copy "menu_open"}}'
-		><svg class='burger-icon' viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='currentColor' stroke-width='2' aria-hidden='true'><path d='M4 6h16M4 12h16M4 18h16'/></svg></button>
+			data-label-open='{{copy "menu_open"}}'
+			data-label-close='{{copy "menu_close"}}'
+		><svg class='burger-icon' viewBox='0 0 24 24' width='22' height='22' fill='none' stroke='currentColor' stroke-width='2' aria-hidden='true'><path class='burger-lines' d='M4 8.5h16M4 15.5h16'/><path class='burger-cross' d='M6 6l12 12M18 6L6 18'/></svg></button>
 	</div>
 	<div id='topbar-menu' class='topbar-menu' hidden>
 		<nav aria-label='{{copy "nav_aria"}}'>[[navigation]]<a href='/wishpool/'>{{copy
 					'nav_wishpool'
 				}}</a></nav>
+		<a class='menu-download' href='/install/'>{{copy 'nav_download'}}</a>
 		<div class="menu-controls">
-<div class="locale" role="group" aria-label="{{copy 'nav_locale'}}"><a class="locale-option" href="/" data-locale-switch="zh-tw" aria-pressed="[[zhCurrent]]">{{copy 'nav_locale_zh'}}</a><a class="locale-option" href="/en/" data-locale-switch="en" aria-pressed="[[enCurrent]]">{{copy 'nav_locale_en'}}</a></div>
+<div class="locale" role="group" aria-label="{{copy 'nav_locale'}}"><a class="locale-option" href="/" data-locale-switch="zh-tw" aria-current="[[zhCurrent]]">{{copy 'nav_locale_zh'}}</a><a class="locale-option" href="/en/" data-locale-switch="en" aria-current="[[enCurrent]]">{{copy 'nav_locale_en'}}</a></div>
 			<button class="theme-toggle theme-toggle-wide" type="button" aria-label="{{copy 'nav_theme_to_dark'}}" data-label-dark="{{copy 'nav_theme_to_dark'}}" data-label-light="{{copy 'nav_theme_to_light'}}" aria-pressed="false">{{> 'appearance'}}</button>
 		</div>
 	</div>

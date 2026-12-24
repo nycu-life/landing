@@ -11,6 +11,7 @@
 		logoutAdmin,
 		maxWishReplyLength,
 		updateAdminWish,
+		wishVisibilities,
 		type AdminSessionUser,
 		type AdminWish,
 		type AdminWishUpdate,
@@ -46,7 +47,42 @@
 	let updatingId = $state('');
 	let error = $state('');
 	let notice = $state('');
+	/** The last change, kept until the next one so a mis-tap can be taken back. */
+	let undoable = $state<{ wish: AdminWish; index: number; update: AdminWishUpdate } | null>(null);
 	let requestVersion = 0;
+
+	/* A reply being written when the session expires survives the sign-in round trip. It
+	   stays in this browser tab and is removed once restored. */
+	const DRAFT_KEY = 'nycu-wish-reply-draft';
+	type ReplyDraft = { id: string; text: string; visibility: WishVisibility };
+	function keepDraft() {
+		if (!editingId || !replyDraft.trim()) return false;
+		const draft: ReplyDraft = { id: editingId, text: replyDraft, visibility };
+		try {
+			sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+			return true;
+		} catch {
+			return false;
+		}
+	}
+	function takeDraft(): ReplyDraft | null {
+		try {
+			const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null') as ReplyDraft | null;
+			sessionStorage.removeItem(DRAFT_KEY);
+			return draft?.id &&
+				draft.text &&
+				['pending', 'published', 'hidden'].includes(draft.visibility)
+				? draft
+				: null;
+		} catch {
+			return null;
+		}
+	}
+	function expireSession() {
+		const kept = keepDraft();
+		clearIdentity(m.wish_admin_error_session_expired());
+		if (kept) notice = m.wish_admin_draft_note();
+	}
 
 	const connected = $derived(identity !== null);
 	const filteredWishes = $derived.by(() => {
@@ -114,6 +150,7 @@
 		loading = false;
 		updatingId = '';
 		editingId = '';
+		undoable = null;
 		error = message;
 	}
 
@@ -124,6 +161,7 @@
 		loadFailed = false;
 		error = '';
 		notice = '';
+		undoable = null;
 		try {
 			const items = await listAdminWishes(nextVisibility, {
 				status: nextStatus === 'all' ? undefined : nextStatus
@@ -137,7 +175,7 @@
 		} catch (caught) {
 			if (version !== requestVersion) return;
 			if (caught instanceof WishAdminRequestError && caught.status === 401) {
-				clearIdentity(m.wish_admin_error_session_expired());
+				expireSession();
 				return;
 			}
 			error = errorMessage(caught);
@@ -168,7 +206,14 @@
 			checkingSession = false;
 		}
 		// Signed in: show the workspace right away; the list has its own loading state.
-		if (identity) await load('pending');
+		if (!identity) return;
+		const draft = takeDraft();
+		await load(draft?.visibility ?? 'pending');
+		if (draft && wishes.some((wish) => wish.id === draft.id)) {
+			editingId = draft.id;
+			replyDraft = draft.text;
+			notice = m.wish_admin_draft_kept();
+		}
 	}
 
 	async function disconnect() {
@@ -195,6 +240,15 @@
 			const leavesList =
 				update.visibility !== undefined ||
 				(statusFilter !== 'all' && (updated.status ?? 'open') !== statusFilter);
+			undoable = {
+				wish,
+				index: wishes.findIndex((item) => item.id === wish.id),
+				update: {
+					...(update.visibility !== undefined ? { visibility } : {}),
+					...(update.status !== undefined ? { status: wish.status ?? 'open' } : {}),
+					...(update.reply !== undefined ? { reply: wish.reply ?? '' } : {})
+				}
+			};
 			wishes = leavesList
 				? wishes.filter((item) => item.id !== wish.id)
 				: wishes.map((item) => (item.id === wish.id ? updated : item));
@@ -202,7 +256,7 @@
 			return true;
 		} catch (caught) {
 			if (caught instanceof WishAdminRequestError && caught.status === 401) {
-				clearIdentity(m.wish_admin_error_session_expired());
+				expireSession();
 			} else {
 				error = m.wish_admin_error_update();
 			}
@@ -210,6 +264,38 @@
 		} finally {
 			updatingId = '';
 		}
+	}
+
+	async function undo() {
+		if (!undoable || updatingId) return;
+		const { wish, index, update } = undoable;
+		updatingId = wish.id;
+		error = '';
+		try {
+			await updateAdminWish(wish.id, update);
+			const rest = wishes.filter((item) => item.id !== wish.id);
+			wishes = [...rest.slice(0, index), wish, ...rest.slice(index)];
+			undoable = null;
+			notice = m.wish_admin_notice_undone();
+		} catch (caught) {
+			if (caught instanceof WishAdminRequestError && caught.status === 401) expireSession();
+			else error = m.wish_admin_error_update();
+		} finally {
+			updatingId = '';
+		}
+	}
+
+	function onTabKeydown(event: KeyboardEvent) {
+		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+		event.preventDefault();
+		const step = event.key === 'ArrowRight' ? 1 : -1;
+		const next =
+			wishVisibilities[
+				(wishVisibilities.indexOf(visibility) + step + wishVisibilities.length) %
+					wishVisibilities.length
+			];
+		document.getElementById(`admin-tab-${next}`)?.focus();
+		void load(next);
 	}
 
 	function updateVisibility(wish: AdminWish, nextVisibility: WishVisibility) {
@@ -268,6 +354,7 @@
 			>
 			<p class="auth-note">{m.wish_admin_auth_note()}</p>
 			{#if error}<p class="admin-message error" role="alert">{error}</p>{/if}
+			{#if notice}<p class="admin-message notice" role="status">{notice}</p>{/if}
 		</div>
 	{:else}
 		<div class="admin-toolbar glass glass-strong">
@@ -297,16 +384,18 @@
 
 		<div class="admin-controls">
 			<div class="visibility-tabs" role="tablist" aria-label={m.wish_admin_visibility_label()}>
-				{#each ['pending', 'published', 'hidden'] as option (option)}
+				{#each wishVisibilities as option (option)}
 					<button
 						type="button"
 						role="tab"
+						id="admin-tab-{option}"
 						aria-selected={visibility === option}
+						tabindex={visibility === option ? 0 : -1}
 						class:active={visibility === option}
-						disabled={loading}
-						onclick={() => load(option as WishVisibility)}
+						onclick={() => load(option)}
+						onkeydown={onTabKeydown}
 					>
-						{visibilityLabel(option as WishVisibility)}
+						{visibilityLabel(option)}
 					</button>
 				{/each}
 			</div>
@@ -335,7 +424,6 @@
 		{#if error && !(loadFailed && wishes.length === 0)}
 			<p class="admin-message error" role="alert">{error}</p>
 		{/if}
-		{#if notice}<p class="admin-message notice" role="status">{notice}</p>{/if}
 
 		<div class="list-heading">
 			<div>
@@ -376,6 +464,17 @@
 								{/if}
 							</span>
 							<time datetime={wish.createdAt}>{formatCreatedAt(wish.createdAt)}</time>
+							<span>{supportCountLabel(wish.supportCount)}</span>
+							<button
+								type="button"
+								class="wish-id"
+								title={wish.id}
+								aria-label={`${m.wish_admin_copy_id()}：${wish.id}`}
+								onclick={() => copyId(wish.id)}
+								>{copiedId === wish.id
+									? m.wish_admin_copied_id()
+									: `ID ${wish.id.slice(0, 8)}`}</button
+							>
 						</div>
 						<h3>{wish.title}</h3>
 						{#if wish.detail}<p class="wish-detail">{wish.detail}</p>{/if}
@@ -438,96 +537,92 @@
 								<p>{wish.reply}</p>
 							</div>
 						{/if}
-						<div class="card-footer">
-							<div class="wish-facts">
-								<span>{supportCountLabel(wish.supportCount)}</span>
-								<button
-									type="button"
-									class="wish-id"
-									title={wish.id}
-									aria-label={`${m.wish_admin_copy_id()}：${wish.id}`}
-									onclick={() => copyId(wish.id)}
-									>{copiedId === wish.id
-										? m.wish_admin_copied_id()
-										: `ID ${wish.id.slice(0, 8)}`}</button
-								>
-							</div>
-							<div class="card-actions">
-								{#snippet secondaryActions()}
-									{#if editingId !== wish.id}
-										<button
-											class="action-button secondary"
-											type="button"
-											disabled={Boolean(updatingId)}
-											onclick={() => startReply(wish)}
-											>{wish.reply ? m.wish_admin_reply_edit() : m.wish_admin_reply_write()}</button
-										>
-									{/if}
+						<div class="card-actions">
+							{#snippet secondaryActions()}
+								{#if editingId !== wish.id}
 									<button
 										class="action-button secondary"
-										class:fulfil={wish.status !== 'fulfilled'}
 										type="button"
 										disabled={Boolean(updatingId)}
-										onclick={() =>
-											updateStatus(wish, wish.status === 'fulfilled' ? 'open' : 'fulfilled')}
-										>{wish.status === 'fulfilled'
-											? m.wish_admin_reopen()
-											: m.wish_admin_mark_fulfilled()}</button
+										onclick={() => startReply(wish)}
+										>{wish.reply ? m.wish_admin_reply_edit() : m.wish_admin_reply_write()}</button
 									>
-								{/snippet}
-								{#if visibility === 'pending'}
-									<!-- The review queue leads with the decision (publish or hide); replying
+								{/if}
+								<button
+									class="action-button secondary"
+									class:fulfil={wish.status !== 'fulfilled'}
+									type="button"
+									disabled={Boolean(updatingId)}
+									onclick={() =>
+										updateStatus(wish, wish.status === 'fulfilled' ? 'open' : 'fulfilled')}
+									>{wish.status === 'fulfilled'
+										? m.wish_admin_reopen()
+										: m.wish_admin_mark_fulfilled()}</button
+								>
+							{/snippet}
+							{#if visibility === 'pending'}
+								<!-- The review queue leads with the decision (publish or hide); replying
 									     and status changes stay one step away. -->
-									<details class="more-actions">
-										<summary class="action-button secondary">{m.wish_admin_more()}</summary>
-										<div class="more-menu">{@render secondaryActions()}</div>
-									</details>
-								{:else}
-									{@render secondaryActions()}
-								{/if}
-								{#if visibility === 'pending'}
-									<button
-										class="action-button danger"
-										type="button"
-										disabled={Boolean(updatingId)}
-										onclick={() => updateVisibility(wish, 'hidden')}>{m.wish_admin_hide()}</button
-									>
-									<button
-										class="action-button primary"
-										type="button"
-										disabled={Boolean(updatingId)}
-										onclick={() => updateVisibility(wish, 'published')}
-										>{updatingId === wish.id
-											? m.wish_admin_updating()
-											: m.wish_admin_publish()}</button
-									>
-								{:else if visibility === 'published'}
-									<button
-										class="action-button danger"
-										type="button"
-										disabled={Boolean(updatingId)}
-										onclick={() => updateVisibility(wish, 'hidden')}
-										>{updatingId === wish.id
-											? m.wish_admin_updating()
-											: m.wish_admin_hide()}</button
-									>
-								{:else}
-									<button
-										class="action-button primary"
-										type="button"
-										disabled={Boolean(updatingId)}
-										onclick={() => updateVisibility(wish, 'published')}
-										>{updatingId === wish.id
-											? m.wish_admin_updating()
-											: m.wish_admin_restore()}</button
-									>
-								{/if}
-							</div>
+								<details class="more-actions">
+									<summary class="action-button secondary">{m.wish_admin_more()}</summary>
+									<div class="more-menu">{@render secondaryActions()}</div>
+								</details>
+							{:else}
+								{@render secondaryActions()}
+							{/if}
+							{#if visibility === 'pending'}
+								<button
+									class="action-button danger"
+									type="button"
+									disabled={Boolean(updatingId)}
+									onclick={() => updateVisibility(wish, 'hidden')}>{m.wish_admin_hide()}</button
+								>
+								<button
+									class="action-button primary"
+									type="button"
+									disabled={Boolean(updatingId)}
+									onclick={() => updateVisibility(wish, 'published')}
+									>{updatingId === wish.id
+										? m.wish_admin_updating()
+										: m.wish_admin_publish()}</button
+								>
+							{:else if visibility === 'published'}
+								<button
+									class="action-button danger"
+									type="button"
+									disabled={Boolean(updatingId)}
+									onclick={() => updateVisibility(wish, 'hidden')}
+									>{updatingId === wish.id ? m.wish_admin_updating() : m.wish_admin_hide()}</button
+								>
+							{:else}
+								<button
+									class="action-button primary"
+									type="button"
+									disabled={Boolean(updatingId)}
+									onclick={() => updateVisibility(wish, 'published')}
+									>{updatingId === wish.id
+										? m.wish_admin_updating()
+										: m.wish_admin_restore()}</button
+								>
+							{/if}
 						</div>
 					</article>
 				{/each}
 			</div>
 		{/if}
+		<!-- Stays in view wherever the acted-on card was, with a way back. -->
+		<div class="admin-toast" role="status">
+			{#if notice}
+				<div>
+					<span>{notice}</span>
+					{#if undoable}
+						<button type="button" disabled={Boolean(updatingId)} onclick={undo}
+							>{m.wish_admin_undo()}</button
+						>
+					{/if}
+				</div>
+			{/if}
+		</div>
 	{/if}
 </section>
 
@@ -581,7 +676,7 @@
 	.auth-note {
 		grid-column: 1 / -1;
 		margin: -0.25rem 0 0;
-		font-size: 0.78rem;
+		font-size: 0.88rem;
 	}
 	.auth-spinner {
 		width: 1.7rem;
@@ -601,14 +696,12 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 1rem;
-		padding: 1rem 1.2rem;
-		border-radius: 1.25rem;
+		padding: 0.7rem 1.1rem;
+		border-radius: 1.1rem;
 	}
 	.connection-status,
 	.toolbar-actions,
 	.card-meta,
-	.card-footer,
-	.wish-facts,
 	.card-actions,
 	.list-heading > div {
 		display: flex;
@@ -625,7 +718,7 @@
 		font-size: 0.9rem;
 	}
 	.connection-status span:not(.status-dot) {
-		font-size: 0.76rem;
+		font-size: 0.85rem;
 		color: var(--ink-soft);
 	}
 	.status-dot {
@@ -656,11 +749,13 @@
 			transform 0.18s ease;
 	}
 	.toolbar-button {
-		padding: 0.55rem 0.8rem;
+		min-height: 2.75rem;
+		padding: 0 1rem;
 		border-radius: 0.65rem;
+		white-space: nowrap;
 		background: var(--surface-3);
 		color: var(--ink);
-		font-size: 0.8rem;
+		font-size: 0.9rem;
 	}
 	.toolbar-button.danger {
 		color: #b42318;
@@ -680,11 +775,12 @@
 		background: var(--surface-2);
 	}
 	.visibility-tabs button {
-		padding: 0.62rem 0.9rem;
+		min-height: 2.75rem;
+		padding: 0 1.1rem;
 		border-radius: 0.65rem;
 		background: transparent;
 		color: var(--ink-soft);
-		font-size: 0.86rem;
+		font-size: 0.95rem;
 	}
 	.visibility-tabs button.active {
 		background: var(--surface);
@@ -701,7 +797,7 @@
 		gap: 0.5rem;
 		margin-left: auto;
 		color: var(--ink-soft);
-		font-size: 0.8rem;
+		font-size: 0.9rem;
 		font-weight: 700;
 		white-space: nowrap;
 	}
@@ -741,7 +837,7 @@
 		margin: 0;
 		padding: 0.8rem 1rem;
 		border-radius: 0.9rem;
-		font-size: 0.88rem;
+		font-size: 0.95rem;
 		font-weight: 600;
 	}
 	.admin-message.error {
@@ -783,25 +879,41 @@
 	}
 	.list-heading p {
 		margin: 0;
-		font-size: 0.76rem;
-		color: var(--muted);
+		font-size: 0.85rem;
+		color: var(--ink-soft);
 	}
 	.admin-list {
 		display: grid;
-		gap: 0.85rem;
+		gap: 0.7rem;
 	}
+	/* One row per wish: what it says on the left, the decision on the right. */
 	.admin-card {
 		display: grid;
-		gap: 0.8rem;
-		padding: clamp(1rem, 2.5vw, 1.35rem);
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.5rem 1.5rem;
+		padding: 0.95rem 1.2rem;
 		border: 1px solid var(--line);
 		border-radius: 1.2rem;
 		background: var(--surface);
 		box-shadow: var(--shadow-soft);
 	}
+	.admin-card > :global(*) {
+		grid-column: 1;
+	}
+	.admin-card > .card-actions {
+		grid-area: 1 / 2 / span 3;
+	}
+	.admin-card > .reply-preview,
+	.admin-card > .reply-editor {
+		grid-column: 1 / -1;
+		margin-top: 0.3rem;
+	}
 	.card-meta {
-		justify-content: space-between;
-		gap: 1rem;
+		flex-wrap: wrap;
+		gap: 0.35rem 0.9rem;
+		color: var(--ink-soft);
+		font-size: 0.875rem;
 	}
 	.card-chips {
 		display: inline-flex;
@@ -813,7 +925,7 @@
 		border-radius: 999px;
 		background: var(--ok-soft);
 		color: var(--lime-ink);
-		font-size: 0.72rem;
+		font-size: 0.82rem;
 		font-weight: 700;
 	}
 	.reply-preview,
@@ -828,12 +940,12 @@
 	.reply-preview > span,
 	.reply-editor label {
 		color: var(--brand);
-		font-size: 0.74rem;
+		font-size: 0.85rem;
 		font-weight: 750;
 	}
 	.reply-preview p {
 		color: var(--ink);
-		font-size: 0.88rem;
+		font-size: 0.95rem;
 		line-height: 1.6;
 		white-space: pre-line;
 		overflow-wrap: anywhere;
@@ -864,8 +976,8 @@
 		gap: 0.6rem;
 	}
 	.reply-note {
-		color: var(--muted);
-		font-size: 0.74rem;
+		color: var(--ink-soft);
+		font-size: 0.85rem;
 		line-height: 1.5;
 	}
 	.reply-count {
@@ -887,39 +999,25 @@
 		border-radius: 999px;
 		background: var(--brand-soft);
 		color: var(--brand);
-		font-size: 0.72rem;
-		font-weight: 700;
-	}
-	.card-meta time {
 		font-size: 0.82rem;
-		color: var(--ink-soft);
+		font-weight: 700;
 	}
 	.admin-card h3,
 	.admin-card p {
 		margin: 0;
 	}
 	.admin-card h3 {
-		font-size: clamp(1.02rem, 2vw, 1.18rem);
+		font-size: 1.1rem;
+		font-weight: 700;
 		line-height: 1.45;
 		word-break: break-word;
 	}
 	.wish-detail {
 		color: var(--ink-soft);
-		font-size: 0.9rem;
+		font-size: 0.95rem;
 		line-height: 1.65;
 		white-space: pre-wrap;
 		word-break: break-word;
-	}
-	.card-footer {
-		justify-content: space-between;
-		gap: 1rem;
-		padding-top: 0.2rem;
-	}
-	.wish-facts {
-		min-width: 0;
-		gap: 0.8rem;
-		color: var(--ink-soft);
-		font-size: 0.82rem;
 	}
 	.wish-id {
 		min-height: 2rem;
@@ -1037,8 +1135,8 @@
 	}
 	.admin-state.empty p {
 		margin: 0;
-		font-size: 0.86rem;
-		color: var(--muted);
+		font-size: 0.95rem;
+		color: var(--ink-soft);
 	}
 	.admin-state[aria-busy='true'] {
 		grid-auto-flow: column;
@@ -1080,6 +1178,48 @@
 	.admin-state.failed strong {
 		color: var(--ink);
 	}
+	.admin-toast {
+		position: sticky;
+		z-index: 20;
+		bottom: 1rem;
+		display: grid;
+		justify-items: center;
+		pointer-events: none;
+	}
+	.admin-toast > div {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		max-width: 100%;
+		min-height: 3.25rem;
+		border-radius: 0.95rem;
+		padding: 0.35rem 0.5rem 0.35rem 1.15rem;
+		background: var(--ink);
+		box-shadow: var(--shadow);
+		color: var(--base);
+		font-size: 0.95rem;
+		font-weight: 600;
+		line-height: 1.5;
+		pointer-events: auto;
+	}
+	.admin-toast span:last-child {
+		padding-right: 0.65rem;
+	}
+	.admin-toast button {
+		flex: none;
+		min-height: 2.75rem;
+		border: 0;
+		border-radius: 0.7rem;
+		padding: 0 1.1rem;
+		background: var(--base);
+		color: var(--ink);
+		font: 750 0.95rem var(--font-sans);
+		cursor: pointer;
+	}
+	.admin-toast button:focus-visible {
+		outline: 3px solid var(--brand);
+		outline-offset: 2px;
+	}
 	.sr-only {
 		position: absolute;
 		width: 1px;
@@ -1102,8 +1242,8 @@
 		color: var(--base);
 	}
 	.action-button {
-		min-height: 2.5rem;
-		font-size: 0.85rem;
+		min-height: 2.75rem;
+		font-size: 0.92rem;
 	}
 	:global(html[data-theme='dark']) .toolbar-button.danger,
 	:global(html[data-theme='dark']) .admin-message.error,
@@ -1124,49 +1264,61 @@
 		}
 	}
 	@media (max-width: 640px) {
-		.admin-toolbar,
 		.admin-controls,
-		.card-footer,
 		.list-heading {
 			align-items: stretch;
 			flex-direction: column;
 		}
-		.toolbar-actions,
+		.admin-toolbar {
+			gap: 0.6rem;
+			padding: 0.75rem;
+		}
+		.connection-status {
+			gap: 0.6rem;
+		}
+		.status-dot {
+			flex: none;
+		}
+		.toolbar-actions {
+			flex: none;
+			gap: 0.35rem;
+		}
+		.toolbar-button {
+			padding-inline: 0.7rem;
+		}
 		.visibility-tabs,
-		.admin-search,
-		.card-actions {
+		.admin-search {
 			width: 100%;
 		}
-		.toolbar-actions > *,
 		.visibility-tabs > *,
-		.card-actions > *,
 		.reply-editor-actions > * {
 			flex: 1;
 		}
-		/* Up to four card actions: two even columns keep labels on one line, and an odd
-		   final (primary) action spans the row. */
-		.card-actions {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
+		.list-heading {
+			flex-direction: row;
 		}
-		.card-actions > :last-child:nth-child(odd) {
-			grid-column: 1 / -1;
+		.admin-card {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0.6rem;
+			padding: 1rem;
 		}
-		.action-button.danger + .action-button.primary {
+		.admin-card > .card-actions {
+			grid-area: auto;
+			flex-wrap: wrap;
+			justify-content: stretch;
+			margin-top: 0.2rem;
+		}
+		/* The two decisions share the row evenly; "More" only takes what it needs. */
+		.card-actions > .action-button {
+			flex: 1 1 auto;
+		}
+		.card-actions > .action-button.danger + .action-button.primary {
+			flex-grow: 2;
 			margin-left: 0;
 		}
-		/* Hide never takes the full-width slot: it leads the first row and the positive
-		   action beside it gets the full width instead. */
-		/* Published list only: Hide leads the first row so the positive action can
-		   take the full width; in the review queue Publish keeps its own row. */
-		.card-actions:has(> .action-button.danger:last-child) > .action-button.danger {
-			order: -1;
-		}
-		.card-actions > .action-button.danger:last-child:nth-child(odd) {
-			grid-column: auto;
-		}
-		.card-actions:has(> .action-button.danger:last-child:nth-child(odd)) > :nth-last-child(2) {
-			grid-column: 1 / -1;
+		.more-menu {
+			right: auto;
+			left: 0;
 		}
 		.action-button {
 			white-space: nowrap;
@@ -1180,12 +1332,6 @@
 		}
 		.reply-editor-actions {
 			width: 100%;
-		}
-		.wish-facts {
-			justify-content: space-between;
-		}
-		.wish-id {
-			max-width: 9rem;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

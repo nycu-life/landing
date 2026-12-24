@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const seedWishes = [
 	{
@@ -140,10 +140,119 @@ test('wish pool publishes and supports directly from wish cards', async ({ page 
 	await expect(detailField).toHaveCSS('border-top-style', 'solid');
 
 	await pool.getByPlaceholder('例如：想知道健身房現在有多少人').fill('希望圖書館座位更好找');
-	await pool.locator('select').selectOption('learning');
+	await pool.getByRole('radio', { name: '學習' }).check({ force: true });
 	await pool.getByRole('button', { name: /投下願望/ }).click();
 	await expect(pool.getByText('願望已經落進池裡')).toBeVisible();
-	await expect(pool.getByText('希望圖書館座位更好找')).toBeVisible();
+	await expect(pool.locator('.wish-card', { hasText: '希望圖書館座位更好找' })).toBeVisible();
+	await pool.getByRole('button', { name: '再許一個' }).click();
+	await expect(pool.getByPlaceholder('例如：想知道健身房現在有多少人')).toBeFocused();
+});
+
+const submitWish = async (page: Page, title: string) => {
+	await page.getByRole('textbox', { name: '一句話說出你的願望' }).fill(title);
+	await page.getByRole('button', { name: '投下願望' }).click();
+};
+
+test('a wish waiting for review shows its next steps instead of an empty form', async ({
+	page
+}) => {
+	await page.route('**/api/wishes**', (route) =>
+		route.request().method() === 'POST'
+			? route.fulfill({
+					status: 201,
+					json: { data: { ...seedWishes[0], id: 'wish-new' }, meta: { pending: true } }
+				})
+			: route.fulfill({ json: { data: seedWishes } })
+	);
+	await page.goto('/wishpool/');
+	await submitWish(page, '希望圖書館座位更好找');
+	const receipt = page.locator('.wish-receipt');
+	await expect(receipt).toBeFocused();
+	await expect(receipt.getByText('希望圖書館座位更好找')).toBeVisible();
+	await expect(receipt.locator('[aria-current="step"]')).toHaveText('團隊審核');
+	await expect(page.locator('.wish-card', { hasText: '希望圖書館座位更好找' })).toHaveCount(0);
+});
+
+test('failed submissions keep the text and explain the cause in the page language', async ({
+	page
+}) => {
+	let status = 429;
+	await page.route('**/api/wishes**', (route) =>
+		route.request().method() === 'POST'
+			? route.fulfill({
+					status,
+					json: { error: { message: 'you can post up to three wishes per hour' } }
+				})
+			: route.fulfill({ json: { data: seedWishes } })
+	);
+	await page.goto('/wishpool/');
+	const title = page.getByRole('textbox', { name: '一句話說出你的願望' });
+	await submitWish(page, '洗衣');
+	await expect(page.getByText('請用至少 4 個字描述你的願望。')).toBeVisible();
+	await expect(title).toHaveAttribute('aria-invalid', 'true');
+
+	await submitWish(page, '希望圖書館座位更好找');
+	await expect(page.getByText('一小時最多許 3 個願望')).toBeVisible();
+	await expect(page.getByText('you can post')).toHaveCount(0);
+	await expect(title).toHaveValue('希望圖書館座位更好找');
+	status = 500;
+	await page.getByRole('button', { name: '投下願望' }).click();
+	await expect(page.getByText('願望暫時送不出去。')).toBeVisible();
+	await expect(title).toHaveValue('希望圖書館座位更好找');
+});
+
+test('typing a similar wish offers a +1, and a failed +1 is undone on its card', async ({
+	page
+}) => {
+	await page.route('**/api/wishes**', (route) =>
+		new URL(route.request().url()).pathname.endsWith('/support')
+			? route.fulfill({ status: 500, json: { error: { message: 'Wish API returned 500' } } })
+			: route.fulfill({ json: { data: seedWishes } })
+	);
+	await page.goto('/wishpool/');
+	await expect(page.locator('.wish-card')).toHaveCount(4);
+	await page.getByRole('textbox', { name: '一句話說出你的願望' }).fill('健身房人數可以線上看嗎');
+	const similar = page.getByRole('group', { name: '有人許過類似的願望' });
+	await expect(similar.getByRole('listitem')).toHaveCount(1);
+	await similar.getByRole('button', { name: /我也想要/ }).click();
+	const card = page.locator('.wish-card', { hasText: seedWishes[0].title });
+	await expect(card.getByRole('alert')).toHaveText('目前無法加入共鳴，請稍後再試。');
+	await expect(card.getByText('42 人有共鳴')).toBeVisible();
+	await expect(card.getByRole('button', { name: /我也想要/ })).toHaveAttribute(
+		'aria-pressed',
+		'false'
+	);
+});
+
+test('search covers wishes that are not loaded yet and offers the query as a new wish', async ({
+	page
+}) => {
+	const all = Array.from({ length: 30 }, (_, index) => ({
+		...seedWishes[1],
+		id: `wish-${index}`,
+		title: index === 29 ? '希望游泳池開放夜間時段' : `第 ${index + 1} 個願望`
+	}));
+	await page.route('**/api/wishes**', (route) => {
+		const url = new URL(route.request().url());
+		if (url.pathname !== '/api/wishes') return route.abort();
+		const limit = Number(url.searchParams.get('limit') ?? 24);
+		const offset = Number(url.searchParams.get('offset') ?? 0);
+		return route.fulfill({
+			json: { data: all.slice(offset, offset + limit), meta: { total: all.length } }
+		});
+	});
+	await page.goto('/wishpool/');
+	await expect(page.locator('.wish-card')).toHaveCount(24);
+	const search = page.getByRole('searchbox', { name: '搜尋願望' });
+	await search.fill('游泳池');
+	await expect(page.getByText('找到 1 個願望')).toBeVisible();
+	await expect(page.locator('.wish-card')).toHaveText(/希望游泳池開放夜間時段/);
+	await search.fill('游泳池水溫');
+	await expect(page.getByText('沒有符合的願望')).toBeVisible();
+	await page.getByRole('button', { name: '許下「游泳池水溫」' }).click();
+	await expect(page.getByRole('textbox', { name: '一句話說出你的願望' })).toHaveValue('游泳池水溫');
+	await page.getByRole('button', { name: '清除條件' }).click();
+	await expect(page.locator('.wish-card')).toHaveCount(30);
 });
 
 test('fulfilled tab shows completed wishes with team replies inside the same page', async ({
@@ -209,12 +318,14 @@ test('fulfilled tab explains an empty list in English', async ({ page }) => {
 	await expect(pool.getByRole('tab', { name: 'Wishes' })).toHaveAttribute('aria-selected', 'false');
 });
 
-test('wish cards reveal their public detail on demand', async ({ page }) => {
-	await page.route('**/api/wishes**', (route) => route.fulfill({ json: { data: seedWishes } }));
+test('wish cards show short details in place and fold long ones', async ({ page }) => {
+	const longDetail = '目前只能到現場登記，常常跑過去才發現沒有位子。'.repeat(4);
+	const wishes = [{ ...seedWishes[0], detail: longDetail }, ...seedWishes.slice(1)];
+	await page.route('**/api/wishes**', (route) => route.fulfill({ json: { data: wishes } }));
 	await page.goto('/wishpool/');
 	const pool = page.locator('#wishes');
 	const gym = pool.locator('.wish-card', { hasText: seedWishes[0].title });
-	const detail = gym.getByText(seedWishes[0].detail);
+	const detail = gym.getByText(longDetail);
 	await expect(detail).toBeHidden();
 	await gym.getByText('顯示詳情').click();
 	await expect(detail).toBeVisible();
@@ -224,9 +335,12 @@ test('wish cards reveal their public detail on demand', async ({ page }) => {
 
 	const withoutDetail = pool.locator('.wish-card', { hasText: seedWishes[1].title });
 	await expect(withoutDetail.locator('.wish-card-detail')).toHaveCount(0);
+	await expect(pool.getByText(seedWishes[2].detail)).toBeVisible();
 });
 
-test('category filters appear only when the pool has more than 20 wishes', async ({ page }) => {
+test('search and category filters appear once the pool has more than six wishes', async ({
+	page
+}) => {
 	let items = [...seedWishes];
 	await page.route('**/api/wishes**', (route) => route.fulfill({ json: { data: items } }));
 
@@ -234,7 +348,9 @@ test('category filters appear only when the pool has more than 20 wishes', async
 	const pool = page.locator('#wishes');
 	await expect(pool.locator('.wish-filter')).toHaveCount(0);
 
-	items = Array.from({ length: 21 }, (_, index) => ({
+	await expect(pool.locator('.wish-search')).toHaveCount(0);
+
+	items = Array.from({ length: 7 }, (_, index) => ({
 		...seedWishes[index % seedWishes.length],
 		id: `wish-${index}`,
 		title: `${seedWishes[index % seedWishes.length].title} ${index}`
@@ -357,7 +473,7 @@ test('wish pool stays readable in the 12 locale, appearance, and viewport states
 	}
 });
 
-test('wide wish pool keeps designer frames aligned without a tinted page seam', async ({
+test('wide wish pool keeps its composer beside the board without a tinted page seam', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1920, height: 1200 });
@@ -366,16 +482,12 @@ test('wide wish pool keeps designer frames aligned without a tinted page seam', 
 	);
 
 	const readLayout = () =>
-		page.evaluate(async () => {
-			const composerSource = await fetch('/wishpool/composer-frame.svg').then((response) =>
-				response.text()
-			);
-			const readAspectMode = (source: string) =>
-				new DOMParser()
-					.parseFromString(source, 'image/svg+xml')
-					.documentElement.getAttribute('preserveAspectRatio');
+		page.evaluate(() => {
+			const box = (selector: string) =>
+				document.querySelector<HTMLElement>(selector)!.getBoundingClientRect();
 			return {
-				composerAspectMode: readAspectMode(composerSource),
+				gap: box('.wish-board').left - box('.wish-composer').right,
+				topOffset: Math.abs(box('.wish-board').top - box('.wish-composer').top),
 				pageBackground: getComputedStyle(document.querySelector<HTMLElement>('.wish-page')!)
 					.backgroundImage,
 				overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -392,7 +504,8 @@ test('wide wish pool keeps designer frames aligned without a tinted page seam', 
 		await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 		await expect(page.locator('.wish-card')).toHaveCount(1);
 		const result = await readLayout();
-		expect(result.composerAspectMode).toBe('none');
+		expect(result.gap).toBeGreaterThan(16);
+		expect(result.topOffset).toBeLessThan(8);
 		expect(result.pageBackground).toBe('none');
 		expect(result.overflow).toBe(0);
 	}

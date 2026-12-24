@@ -30,8 +30,16 @@ same page.
 - A **排序** (Sort by) control switches both tabs between **最新** (Newest, the
   default) and **最多共鳴** (Most supported), so a well-supported older wish is
   not buried under newer ones. The API does the sorting, across every page.
-- Category filters stay hidden until the pool has more than 20 public wishes.
-  They filter the wishes loaded so far.
+- Search and category filters appear once a tab has more than six wishes. The API has
+  no search, so using them first loads every page of that tab; "no match" therefore
+  means none of the published wishes match. An empty result offers the query as a new wish.
+- While someone types a wish, the form lists up to two similar open wishes with a
+  `+1` button (`src/lib/wish-search.ts`, compared in the browser; nothing is sent).
+- After posting, the form becomes a receipt with the review steps. Rate limits and other
+  failures are explained in the page language and keep the text.
+- A `+1` shows at once. If the request fails, the count goes back and the message
+  appears on that card.
+- On wide screens the form stays beside the board; phones start with one field.
 - Every new wish is stored as `pending` and never appears publicly until an
   administrator approves it from `/wishpool/admin/`. The submitter sees a
   confirmation that the wish is waiting for review; the public list and the
@@ -120,6 +128,10 @@ of these optional fields:
 **標記為已實現 / 重新開啟**, **撰寫回覆 / 編輯回覆 / 清除回覆**, and a progress
 filter. Live SSE invalidation fires whenever a published wish changes or a
 visibility changes; editing an unpublished wish is silent.
+
+The workspace keeps the last change until the next one, with a **復原** (Undo) button that
+sends the previous value back. If the session expires while a reply is being saved, the
+text is kept in this browser tab (`sessionStorage`) and reopened after signing in.
 
 Existing databases are migrated by the same idempotent `migrate` hook:
 existing rows become `open` wishes with no reply.

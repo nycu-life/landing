@@ -70,7 +70,7 @@ await writeFile(
 	path.join(output, 'assets/site.js'),
 	`${await read('site.js')}\n${await read('story.js')}\n${await read('about.js')}`
 );
-for (const file of ['package.json', 'default.hbs', 'post.hbs', 'routes.yaml'])
+for (const file of ['package.json', 'default.hbs', 'routes.yaml'])
 	await cp(path.join(source, file), path.join(output, file));
 await mkdir(path.join(output, 'partials'), { recursive: true });
 for (const file of ['card', 'store-play', 'store-apple', 'appearance'])
@@ -104,7 +104,11 @@ for (const locale of ['zh-tw', 'en']) {
 		emptyTitle: copy.devlog_empty_title,
 		emptyBody: copy.devlog_empty_body,
 		emptyHref: '/about/#milestones',
-		emptyCta: copy.devlog_empty_cta
+		emptyCta: copy.devlog_empty_cta,
+		sectionExtra: '',
+		gridClass: 'is-featured',
+		minute: escape(copy.article_minute),
+		minutes: escape(copy.article_minutes)
 	};
 	const render = (input, overrides = {}) => {
 		const result = input
@@ -125,6 +129,17 @@ for (const locale of ['zh-tw', 'en']) {
 			throw new Error(`Unresolved theme translation marker for ${locale}.`);
 		return result;
 	};
+	/** 最新消息 / 開發日誌 / 漫畫 switcher, with the current section marked. */
+	const readingTabs = async (current) =>
+		render(
+			await read('partials/reading-tabs.hbs'),
+			Object.fromEntries(
+				['news', 'devlog', 'comics'].map((section) => [
+					`${section}Current`,
+					section === current ? ' aria-current="page"' : ''
+				])
+			)
+		);
 	await mkdir(path.join(output, `partials/${locale}`), { recursive: true });
 	for (const partial of ['home', 'header', 'footer', 'machine'])
 		await writeFile(
@@ -133,10 +148,10 @@ for (const locale of ['zh-tw', 'en']) {
 		);
 	for (const file of english
 		? ['home', 'page', 'about', 'products']
-		: ['home', 'page', 'index', 'about', 'products'])
+		: ['home', 'page', 'index', 'about', 'products', 'post'])
 		await writeFile(
 			path.join(output, `${file}${english ? '-en' : ''}.hbs`),
-			render(await read(`${file}.hbs`))
+			render(await read(`${file}.hbs`), { readingTabs: english ? '' : await readingTabs('devlog') })
 		);
 	// Custom templates are selectable for normal English Pages in Admin.
 	await writeFile(path.join(output, `custom-${locale}.hbs`), render(await read('page.hbs')));
@@ -144,6 +159,10 @@ for (const locale of ['zh-tw', 'en']) {
 	await writeFile(
 		path.join(output, 'comics.hbs'),
 		render(await read('index.hbs'), {
+			readingTabs: await readingTabs('comics'),
+			gridClass: 'is-comics',
+			// A series is read from its beginning; the list itself is newest first.
+			sectionExtra: `{{#get "posts" filter="tag:[hash-comics,comics]" order="published_at asc" limit="1"}}{{#foreach posts}}<a class="section-start" href="{{url}}">${escape(copy.comics_start)} <span aria-hidden="true">→</span></a>{{/foreach}}{{/get}}`,
 			sectionEyebrow: escape(copy.eyebrow_comics),
 			sectionTitle: copy.comics_title,
 			sectionDescription: copy.comics_lede,
@@ -153,7 +172,31 @@ for (const locale of ['zh-tw', 'en']) {
 			emptyCta: copy.comics_empty_cta
 		})
 	);
-	await writeFile(path.join(output, 'news.hbs'), render(await read('news.hbs')));
+	await writeFile(
+		path.join(output, 'news.hbs'),
+		render(await read('news.hbs'), { readingTabs: await readingTabs('news') })
+	);
+	// Without these, Ghost falls back to index.hbs and titles every tag 「開發日誌」.
+	for (const kind of ['tag', 'author'])
+		await writeFile(
+			path.join(output, `${kind}.hbs`),
+			render(await read('index.hbs'), {
+				readingTabs: await readingTabs(''),
+				gridClass: '',
+				sectionEyebrow: escape(copy[`eyebrow_${kind}`]),
+				sectionTitle: `{{#${kind}}}{{name}}{{/${kind}}}`,
+				sectionDescription: `{{#${kind}}}{{#if ${kind === 'tag' ? 'description' : 'bio'}}}{{${kind === 'tag' ? 'description' : 'bio'}}}{{else}}${escape(copy[`${kind}_lede`])}{{/if}}{{/${kind}}}`,
+				emptyTitle: copy.tag_empty_title,
+				emptyBody: copy.tag_empty_body,
+				emptyHref: '/news/',
+				emptyCta: copy.news_title
+			})
+		);
+	// Ghost's {{pagination}} helper uses this partial instead of its English default.
+	await writeFile(
+		path.join(output, 'partials/pagination.hbs'),
+		render(await read('partials/pagination.hbs'))
+	);
 	// Ghost renders error.hbs for every locale; articles and errors are Chinese first.
 	await writeFile(path.join(output, 'error.hbs'), render(await read('error.hbs')));
 }

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const adminWishes = [
 	{
@@ -319,4 +319,55 @@ test('admin workspace stays readable in locale, appearance, and viewport matrix'
 			}
 		}
 	}
+});
+
+const signIn = (page: Page) =>
+	page.route('**/api/wishes/auth/me', (route) =>
+		route.fulfill({
+			json: {
+				data: { authenticated: true, user: { subject: 'authentik-user-id', name: '測試管理員' } }
+			}
+		})
+	);
+
+test('a hidden wish can be put back where it was', async ({ page }) => {
+	const patches: string[] = [];
+	await signIn(page);
+	await page.route('**/api/wishes/admin**', (route) => {
+		if (route.request().method() !== 'PATCH') return route.fulfill({ json: { data: adminWishes } });
+		patches.push(route.request().postData() ?? '');
+		return route.fulfill({ json: { data: adminWishes[0] } });
+	});
+	await page.goto('/wishpool/admin/');
+	const titles = page.locator('.admin-card h3');
+	await expect(titles).toHaveText(adminWishes.map((wish) => wish.title));
+	await page.locator('.admin-card').first().getByRole('button', { name: '下架' }).click();
+	await expect(titles).toHaveText([adminWishes[1].title]);
+	await page.getByRole('button', { name: '復原' }).click();
+	await expect(titles).toHaveText(adminWishes.map((wish) => wish.title));
+	await expect(page.getByRole('button', { name: '復原' })).toHaveCount(0);
+	expect(patches).toEqual(['{"visibility":"hidden"}', '{"visibility":"pending"}']);
+});
+
+test('an unsaved reply survives an expired session', async ({ page }) => {
+	await signIn(page);
+	await page.route('**/api/wishes/admin**', (route) =>
+		route.request().method() === 'PATCH'
+			? route.fulfill({ status: 401, json: { error: { message: 'admin authorization required' } } })
+			: route.fulfill({ json: { data: adminWishes } })
+	);
+	await page.goto('/wishpool/admin/');
+	await page.getByRole('tab', { name: '公開中' }).click();
+	const card = page.locator('.admin-card').first();
+	await card.getByRole('button', { name: /撰寫回覆|編輯回覆/ }).click();
+	await card.getByRole('textbox', { name: '團隊回覆' }).fill('我們下週會公布時程。');
+	await card.getByRole('button', { name: '儲存回覆' }).click();
+	await expect(page.getByRole('alert')).toContainText('登入已失效');
+	await expect(page.getByText('寫到一半的回覆已保留')).toBeVisible();
+
+	// Signing in again returns to this page in the same tab.
+	await page.reload();
+	await expect(page.getByRole('tab', { name: '公開中' })).toHaveAttribute('aria-selected', 'true');
+	await expect(page.getByRole('textbox', { name: '團隊回覆' })).toHaveValue('我們下週會公布時程。');
+	expect(await page.evaluate(() => sessionStorage.getItem('nycu-wish-reply-draft'))).toBeNull();
 });

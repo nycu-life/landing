@@ -146,7 +146,9 @@ test('home renders the published-prototype chapter structure', async ({ page }) 
 		await expect(page.locator('#join .join-head p')).toHaveText('期待下學期與你相遇');
 	}
 	await expect(page.locator('#prototype-footer')).toBeAttached();
-	await expect(page.locator('#prototype-footer nav')).toHaveCount(0);
+	// The footer repeats the site menu, so the end of a long page is not a dead end.
+	await expect(page.locator('#prototype-footer nav a[href="/devlog/"]')).toHaveText('開發日誌');
+	await expect(page.locator('.topbar-actions .download-link')).toHaveAttribute('href', '/install/');
 	await expect(page.locator('a[href="mailto:life@nycu.edu.tw"]')).toHaveText('life@nycu.edu.tw');
 	await expect(page.locator('a[href="https://www.youtube.com/@NYCU_LIFE"]').first()).toHaveText(
 		'YouTube'

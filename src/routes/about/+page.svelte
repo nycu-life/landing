@@ -626,6 +626,9 @@
 			transform: scaleY(1);
 		}
 		.milestone-list {
+			/* Above the timeline, so its line runs behind the dots. */
+			position: relative;
+			z-index: 1;
 			display: grid;
 			gap: 1.75rem;
 		}

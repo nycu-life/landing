@@ -34,22 +34,27 @@ for (const link of document.querySelectorAll('.topbar-nav .nav a, .topbar-menu .
 }
 const menuButton = document.querySelector('.menu-toggle');
 const menu = document.querySelector('#topbar-menu');
-const closeMenu = () => {
-	if (menu) menu.hidden = true;
-	menuButton?.setAttribute('aria-expanded', 'false');
+const setMenu = (open) => {
+	if (!menu || !menuButton) return;
+	menu.hidden = !open;
+	menuButton.setAttribute('aria-expanded', String(open));
+	menuButton.setAttribute(
+		'aria-label',
+		open ? menuButton.dataset.labelClose : menuButton.dataset.labelOpen
+	);
 };
-menuButton?.addEventListener('click', () => {
-	menu.hidden = !menu.hidden;
-	menuButton.setAttribute('aria-expanded', String(!menu.hidden));
-});
+menuButton?.addEventListener('click', () => setMenu(menu.hidden));
 menu?.addEventListener('click', (event) => {
-	if (event.target.closest('a')) closeMenu();
+	if (event.target.closest('a')) setMenu(false);
+});
+document.addEventListener('click', (event) => {
+	if (menu && !menu.hidden && !event.target.closest('.topbar')) setMenu(false);
 });
 document.addEventListener('keydown', (event) => {
-	if (event.key === 'Escape') {
-		closeMenu();
-		menuButton?.focus();
-	}
+	// Only an open menu owns Escape; otherwise focus would jump to the menu button.
+	if (event.key !== 'Escape' || !menu || menu.hidden) return;
+	setMenu(false);
+	menuButton.focus();
 });
 for (const link of document.querySelectorAll('[data-locale-switch]')) {
 	const current = location.pathname.replace(/^\/en(?=\/)/, '');
@@ -247,7 +252,7 @@ for (const frame of document.querySelectorAll('.team-film, .film-frame')) {
 
 // Menu labels like "Dev log (中文)" (Chinese-only articles in the English menu) show
 // the language as a small badge instead of a parenthesis.
-for (const link of document.querySelectorAll('.topbar .nav a')) {
+for (const link of document.querySelectorAll('.topbar .nav a, .footer-explore .nav a')) {
 	const match = /^(.*?)\s*\((中文|ZH)\)$/.exec(link.textContent.trim());
 	if (!match) continue;
 	const badge = document.createElement('span');

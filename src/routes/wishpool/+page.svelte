@@ -29,11 +29,12 @@
 	/* Keep the whole wish experience as one centred reading column on wide screens. */
 	.wish-page {
 		max-width: var(--shell);
-		overflow: hidden;
 		background: transparent;
 	}
 	.page-head {
-		max-width: 42rem;
+		gap: 0.6rem;
+		max-width: none;
+		margin-bottom: clamp(1.25rem, 3vw, 2rem);
 	}
 	/* Wide tracking suits the Latin eyebrow only; Chinese keeps normal spacing. */
 	:global(:root:lang(zh)) .wish-eyebrow {
@@ -46,9 +47,9 @@
 		letter-spacing: 0.11em;
 	}
 	.page-title {
-		max-width: 13ch;
-		font-size: clamp(2.5rem, 6vw, 4.5rem);
-		line-height: 1.08;
+		font-size: clamp(2rem, 4vw, 3rem);
+		line-height: 1.15;
+		letter-spacing: -0.03em;
 		text-wrap: balance;
 	}
 	/* Phones: a compact one-line headline so the board starts sooner. */
@@ -61,7 +62,6 @@
 			margin-bottom: 1.25rem;
 		}
 		.page-title {
-			max-width: none;
 			font-size: clamp(1.6rem, 7.4vw, 2.1rem);
 			line-height: 1.2;
 		}

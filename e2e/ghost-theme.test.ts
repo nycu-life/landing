@@ -248,3 +248,33 @@ test('native pages and articles have a title, correct status and bounded content
 	const missing = await page.goto('/does-not-exist-native-test/');
 	expect(missing?.status()).toBe(404);
 });
+
+test('reading pages link their sections, keep neighbours in the collection and name tags', async ({
+	page
+}) => {
+	await page.goto('/devlog/');
+	const tabs = page.locator('.reading-tabs');
+	await expect(tabs.locator('[aria-current="page"]')).toHaveText('開發日誌');
+	await expect(tabs.getByRole('link', { name: '最新消息' })).toHaveAttribute('href', '/news/');
+	await page.locator('.native-post-card a').first().click();
+	await expect(page.locator('.article-back')).toHaveAttribute('href', '/devlog/');
+	for (const link of await page.locator('.post-nav-link').all())
+		expect(await link.getAttribute('href')).toMatch(/\/devlog\//);
+	const tag = page.locator('.article-tag').first();
+	const name = await tag.innerText();
+	await tag.click();
+	await expect(page.locator('main h1')).toHaveText(name);
+});
+
+test('Escape only moves focus while the phone menu is open', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/news/');
+	const toggle = page.locator('.menu-toggle');
+	await page.keyboard.press('Escape');
+	await expect(toggle).not.toBeFocused();
+	await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	await page.keyboard.press('Escape');
+	await expect(page.locator('#topbar-menu')).toBeHidden();
+	await expect(toggle).toBeFocused();
+});

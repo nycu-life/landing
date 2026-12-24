@@ -17,9 +17,13 @@
             {{/match}}
             <p class="status-actions">
                 <a class="status-primary" href="/">{{copy 'menu_home'}} <span aria-hidden="true">→</span></a>
+                <a href="/products/">{{copy 'nav_products'}}</a>
                 <a href="/news/">{{copy 'news_title'}}</a>
+                <a href="/devlog/">{{copy 'nav_devlog'}}</a>
                 <a href="/wishpool/">{{copy 'nav_wishpool'}}</a>
             </p>
+            {{!-- Ghost renders one error template for every locale. --}}
+            <p class="status-en" lang="en">{{#match statusCode 404}}This page does not exist or has moved.{{else}}Something went wrong on our side. Please try again shortly.{{/match}} <a href="/en/">English home</a></p>
         </div>
     </section>
 </div>
