@@ -587,5 +587,6 @@
 	"wish_how_support": "大家 +1，讓團隊知道有多少人需要",
 	"wish_how_reply": "團隊回覆進度，完成後移到「已實現」",
 	"wish_admin_reopen_confirm": "重新開啟後，原本的實現日期會清除，再次標記時會改成當天。確定要重新開啟嗎？",
-	"wish_admin_draft_orphan": "找不到這則願望了。草稿內容：{text}"
+	"wish_admin_draft_orphan": "目前的清單裡找不到這則願望，回覆草稿仍保留在這個分頁：{text}",
+	"wish_error_sort": "換不了排序，先維持原本的順序。"
 }

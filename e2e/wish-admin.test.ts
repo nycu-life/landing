@@ -412,3 +412,46 @@ test('undo targets the original list when the admin switched tabs before the sav
 	await expect(titles).toHaveText([adminWishes[1].title]);
 	expect(patches).toEqual(['{"visibility":"published"}', '{"visibility":"pending"}']);
 });
+
+test('looking for a kept reply never overrides the admin or loses the text', async ({ page }) => {
+	const key = 'nycu-wish-reply-draft';
+	const kept = {
+		id: adminWishes[0].id,
+		text: '寫到一半的回覆',
+		visibility: 'pending',
+		status: 'all'
+	};
+	let release: (() => void) | undefined;
+	const slow = new Promise<void>((resolve) => (release = resolve));
+	let missing = false;
+	await signIn(page);
+	await page.addInitScript(({ key, kept }) => sessionStorage.setItem(key, JSON.stringify(kept)), {
+		key,
+		kept
+	});
+	await page.route('**/api/wishes/admin**', async (route) => {
+		const list = new URL(route.request().url()).searchParams.get('visibility');
+		if (missing) return route.fulfill({ json: { data: [] } });
+		if (list === 'pending') await slow;
+		return route.fulfill({
+			json: {
+				data: list === 'pending' ? [adminWishes[0]] : list === 'published' ? [adminWishes[1]] : []
+			}
+		});
+	});
+	// The admin moves on while the draft's list is still loading.
+	await page.goto('/wishpool/admin/');
+	await page.getByRole('tab', { name: '公開中' }).click();
+	await expect(page.locator('.admin-card h3')).toHaveText([adminWishes[1].title]);
+	release?.();
+	await expect(page.getByRole('tab', { name: '公開中' })).toHaveAttribute('aria-selected', 'true');
+	expect(await page.evaluate((k) => sessionStorage.getItem(k), key)).toContain(kept.text);
+	await page.getByRole('tab', { name: '待審核' }).click();
+	await expect(page.getByRole('textbox', { name: '團隊回覆' })).toHaveValue(kept.text);
+
+	// Not found anywhere: say so and keep the text.
+	missing = true;
+	await page.reload();
+	await expect(page.getByText('目前的清單裡找不到這則願望')).toContainText(kept.text);
+	expect(await page.evaluate((k) => sessionStorage.getItem(k), key)).toContain(kept.text);
+});

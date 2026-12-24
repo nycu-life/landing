@@ -542,7 +542,7 @@
 						</div>
 					{/if}
 					{#if sortFailed}
-						<span class="wish-more-error wish-sort-error" role="alert">{m.wish_error_load()}</span>
+						<span class="wish-more-error wish-sort-error" role="alert">{m.wish_error_sort()}</span>
 					{/if}
 				</div>
 			{/if}

@@ -20,6 +20,7 @@ test('Ghost serves readable home content without JavaScript', async ({ browser }
 		bottom = box.y + box.height;
 	}
 	await expect(page.locator('.product-tabs')).toBeHidden();
+	await expect(page.locator('.product-demo .arrow').first()).toBeHidden();
 	await page.locator('#faq details').last().locator('summary').click();
 	await expect(page.locator('#faq details').last().locator('.faq-answer a')).toHaveAttribute(
 		'href',
@@ -356,6 +357,11 @@ test('expanded openings stay reachable inside the pinned stage', async ({ page }
 			await page.goto(`${prefix}/?motion=on#join`);
 			await expect(page.locator('.prototype-story')).toHaveAttribute('data-story-ready', 'true');
 			await page.locator('.join-toggle').click();
+			// The same cards are always open while recruiting.
+			if (size.width === 768)
+				await page
+					.locator('#join')
+					.evaluate((scene: HTMLElement) => (scene.dataset.recruiting = 'open'));
 			const reach = await page.locator('#join').evaluate((scene) => {
 				const stage = scene.closest('.story-stage')!.getBoundingClientRect();
 				const list = scene.querySelector('.join-cards')!;

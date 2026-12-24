@@ -64,10 +64,20 @@
 	/* A reply being written when the session expires survives the sign-in round trip. It
 	   stays in this browser tab and is removed once restored. */
 	const DRAFT_KEY = 'nycu-wish-reply-draft';
-	type ReplyDraft = { id: string; text: string; visibility: WishVisibility };
+	type ReplyDraft = {
+		id: string;
+		text: string;
+		visibility: WishVisibility;
+		status: WishStatus | 'all';
+	};
 	function keepDraft() {
 		if (!editingId || !replyDraft.trim()) return false;
-		const draft: ReplyDraft = { id: editingId, text: replyDraft, visibility };
+		const draft: ReplyDraft = {
+			id: editingId,
+			text: replyDraft,
+			visibility,
+			status: statusFilter
+		};
 		try {
 			sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
 			return true;
@@ -80,7 +90,8 @@
 			const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null') as ReplyDraft | null;
 			return draft?.id &&
 				draft.text &&
-				['pending', 'published', 'hidden'].includes(draft.visibility)
+				['pending', 'published', 'hidden'].includes(draft.visibility) &&
+				['all', 'open', 'fulfilled'].includes(draft.status)
 				? draft
 				: null;
 		} catch {
@@ -182,8 +193,9 @@
 		error = message;
 	}
 
+	/** Loads a list; true once its answer is on screen, false if it failed or was superseded. */
 	async function load(nextVisibility: WishVisibility, nextStatus = requested.status) {
-		if (!identity) return;
+		if (!identity) return false;
 		const version = ++requestVersion;
 		requested = { visibility: nextVisibility, status: nextStatus };
 		loading = true;
@@ -195,23 +207,25 @@
 			const items = await listAdminWishes(nextVisibility, {
 				status: nextStatus === 'all' ? undefined : nextStatus
 			});
-			if (version !== requestVersion) return;
+			if (version !== requestVersion) return false;
 			visibility = nextVisibility;
 			statusFilter = nextStatus;
 			editingId = '';
 			wishes = items;
 			query = '';
 			restoreDraft();
+			return true;
 		} catch (caught) {
-			if (version !== requestVersion) return;
+			if (version !== requestVersion) return false;
 			if (caught instanceof WishAdminRequestError && caught.status === 401) {
 				expireSession();
-				return;
+				return false;
 			}
 			error = errorMessage(caught);
 			loadFailed = true;
 			// The old list is still on screen; the controls go back to describing it.
 			if (wishes.length) requested = { visibility, status: statusFilter };
+			return false;
 		} finally {
 			if (version === requestVersion) loading = false;
 		}
@@ -241,20 +255,23 @@
 		if (!identity) return;
 		const draft = readDraft();
 		waitingDraft = draft;
-		if (!draft) return load('pending');
+		if (!draft) {
+			await load('pending');
+			return;
+		}
 		// Another admin may have moved the wish since: look in its old list first, then the rest.
 		for (const list of [
 			draft.visibility,
 			...wishVisibilities.filter((option) => option !== draft.visibility)
 		]) {
-			await load(list);
-			// Restored, signed out again, or a failure that Refresh can repeat.
-			if (!waitingDraft || !identity || loadFailed) return;
+			const applied = await load(list, list === draft.visibility ? draft.status : 'all');
+			// Restored, signed out again, a failure that Refresh can repeat, or the admin went on
+			// to another list. The draft keeps waiting: any later load that has the wish opens it.
+			if (!applied || !waitingDraft || !identity) return;
 		}
-		waitingDraft = null;
-		dropDraft();
-		await load('pending');
-		if (identity) notice = m.wish_admin_draft_orphan({ text: draft.text });
+		// Lists stop at the newest 100, so not finding it proves nothing: keep the text.
+		if ((await load('pending', 'all')) && waitingDraft)
+			notice = m.wish_admin_draft_orphan({ text: draft.text });
 	}
 
 	async function disconnect() {

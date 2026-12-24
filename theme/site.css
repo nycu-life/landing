@@ -1451,7 +1451,7 @@ html:has(.prototype-story) {
 .ghost-theme:not(.story-enhanced) .prototype-story[data-reduced-motion='true'] .product-copy-stack {
 	display: grid;
 }
-.prototype-story:not([data-reduced-motion]) .product-tabs {
+.prototype-story:not([data-reduced-motion]) :is(.product-tabs, .arrow) {
 	display: none;
 }
 /* The next step of a page always wears the designer's sticker, as on the home page and
@@ -1837,9 +1837,10 @@ img.native-post-cover {
 	color: var(--ink-soft);
 }
 
-/* Opened role details can be taller than the pinned stage: the heading stays and the
+/* Role details (opened while closed, always shown while recruiting) can be taller than the
+   pinned stage: the heading stays and the
    cards scroll in the room that is left. */
-.story-enhanced .join-scene[data-recruiting='closed']:not(.roles-folded) .join-shell {
+.story-enhanced .join-scene:not(.roles-folded) .join-shell {
 	box-sizing: border-box;
 	height: 100%;
 	min-height: 0;
@@ -1849,14 +1850,14 @@ img.native-post-cover {
 	place-items: start center;
 	gap: 0.75rem;
 }
-.story-enhanced .join-scene[data-recruiting='closed']:not(.roles-folded) .join-cards {
+.story-enhanced .join-scene:not(.roles-folded) .join-cards {
 	max-height: 100%;
 	overflow-y: auto;
 	padding-block: 0.75rem;
 	scrollbar-width: thin;
 }
 @media (min-width: 768px) {
-	.story-enhanced .join-scene[data-recruiting='closed']:not(.roles-folded) .join-cards {
+	.story-enhanced .join-scene:not(.roles-folded) .join-cards {
 		padding-inline: 0.75rem;
 	}
 }
