@@ -1146,12 +1146,12 @@ html:has(.prototype-story) {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.35rem;
-	min-height: 2.75rem;
+	margin-top: 0.6rem;
+	padding-bottom: 0.15rem;
 	color: var(--brand);
 	font-size: 0.95rem;
 	font-weight: 700;
-	text-decoration: underline;
-	text-underline-offset: 0.25em;
+	border-bottom: 1.5px solid currentColor;
 }
 
 /* Reading pages: one switcher across news, dev log and comics. */
@@ -1414,7 +1414,8 @@ html:has(.prototype-story) {
 	padding: 0.1rem 0.35rem;
 	background: color-mix(in srgb, var(--surface) 90%, transparent);
 }
-.ghost-theme .product-dots button {
+.ghost-theme .product-dots button,
+:root[data-theme='dark'] .ghost-theme .product-dots button {
 	display: grid;
 	place-items: center;
 	width: 1.5rem;
@@ -1429,7 +1430,8 @@ html:has(.prototype-story) {
 	background: var(--muted);
 	transition: width 0.2s ease;
 }
-.ghost-theme .product-dots button.active {
+.ghost-theme .product-dots button.active,
+:root[data-theme='dark'] .ghost-theme .product-dots button.active {
 	width: 2rem;
 	background: none;
 }
@@ -1646,7 +1648,11 @@ html:has(.prototype-story) {
 		margin-right: 4.8rem;
 	}
 }
-.join-next span {
-	text-decoration: none;
-	display: inline-block;
+
+.wish-invite h2 {
+	text-wrap: balance;
+}
+
+.ghost-theme .about-section:not(.about-head) {
+	padding-block: clamp(1.75rem, 3.5vw, 2.75rem);
 }

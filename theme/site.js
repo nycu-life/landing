@@ -250,7 +250,14 @@ for (const frame of document.querySelectorAll('.team-film, .film-frame')) {
 	const id = /youtube(?:-nocookie)?\.com\/embed\/([\w-]{6,})/.exec(src)?.[1];
 	if (!id) continue;
 	frame.classList.add('has-film-poster');
-	frame.style.setProperty('--film-poster', `url("https://i.ytimg.com/vi/${id}/hqdefault.jpg")`);
+	const poster = (name) => `https://i.ytimg.com/vi/${id}/${name}.jpg`;
+	frame.style.setProperty('--film-poster', `url("${poster('hqdefault')}")`);
+	// Most videos also have a 1280px poster; YouTube answers with a 120px grey stub otherwise.
+	const large = new Image();
+	large.onload = () => {
+		if (large.naturalWidth > 480) frame.style.setProperty('--film-poster', `url("${large.src}")`);
+	};
+	large.src = poster('maxresdefault');
 }
 
 // Menu labels like "Dev log (中文)" (Chinese-only articles in the English menu) show
