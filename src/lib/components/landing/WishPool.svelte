@@ -167,10 +167,14 @@
 				)
 	);
 	/* The API has no search, so filtering first loads every page; otherwise "no match"
-	   could simply mean "not loaded yet". */
+	   could simply mean "not loaded yet". Compared with what was asked for, not with what
+	   arrived: a total the API cannot fill must not be requested forever. */
+	const unasked = $derived(wanted[activeTab] < totals[activeTab]);
+	const searching = $derived(
+		filtering && !moreFailed[activeTab] && (unasked || loadingMore[activeTab])
+	);
 	$effect(() => {
-		if (filtering && hasMore && !loadingMore[activeTab] && !moreFailed[activeTab])
-			loadUpTo(totals[activeTab]);
+		if (searching && unasked && !loadingMore[activeTab]) loadUpTo(totals[activeTab]);
 	});
 	const sortLabel = (value: WishSort) =>
 		value === 'popular' ? m.wish_sort_popular() : m.wish_sort_newest();
@@ -323,7 +327,7 @@
 	const MASONRY_ROW = 4;
 	$effect(() => {
 		const list = boardList;
-		void visibleWishes.length;
+		void visibleWishes;
 		if (!list || typeof ResizeObserver === 'undefined') return;
 		const wide = window.matchMedia('(min-width: 621px)');
 		const layout = () => {
@@ -492,9 +496,9 @@
 					{/if}
 				</div>
 			{/if}
-			{#if filtering && !loading && !failed[activeTab]}
+			{#if filtering && !loading && !failed[activeTab] && !moreFailed[activeTab]}
 				<p class="wish-results" role="status">
-					{#if hasMore && !moreFailed[activeTab]}
+					{#if searching}
 						{m.wish_searching()}
 					{:else}
 						{visibleWishes.length === 1
@@ -526,7 +530,7 @@
 					>
 					<button type="button" class="wish-retry" onclick={retryLoad}>{m.wish_retry()}</button>
 				</div>
-			{:else if visibleWishes.length === 0 && !(filtering && hasMore)}
+			{:else if visibleWishes.length === 0 && !searching && !(filtering && moreFailed[activeTab])}
 				<div class="wish-state">
 					{#if filtering}
 						<strong>{m.wish_none_title()}</strong>
@@ -644,6 +648,8 @@
 	.wish-board,
 	.wish-panel {
 		display: grid;
+		/* Never as wide as the unwrapped category row, which scrolls on phones. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: 1.1rem;
 		min-width: 0;
 	}

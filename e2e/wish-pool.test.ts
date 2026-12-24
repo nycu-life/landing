@@ -76,9 +76,6 @@ const openWishWithReply = {
 	fulfilledAt: null
 } as const;
 
-const routeByStatus = (url: URL) =>
-	url.searchParams.get('status') === 'fulfilled' ? fulfilledWishes : seedWishes;
-
 test('wish pool publishes and supports directly from wish cards', async ({ page }) => {
 	await page.clock.setFixedTime(new Date('2026-08-30T01:00:00Z'));
 	let supportCount = seedWishes[0].supportCount;
@@ -222,6 +219,28 @@ test('typing a similar wish offers a +1, and a failed +1 is undone on its card',
 		'aria-pressed',
 		'false'
 	);
+});
+
+test('search settles when the API reports more wishes than it returns', async ({ page }) => {
+	let requests = 0;
+	const items = Array.from({ length: 24 }, (_, index) => ({
+		...seedWishes[1],
+		id: `wish-${index}`,
+		title: `第 ${index + 1} 個願望`
+	}));
+	await page.route('**/api/wishes**', (route) => {
+		const url = new URL(route.request().url());
+		if (url.pathname !== '/api/wishes') return route.abort();
+		requests += 1;
+		const offset = Number(url.searchParams.get('offset') ?? 0);
+		return route.fulfill({ json: { data: items.slice(offset), meta: { total: 30 } } });
+	});
+	await page.goto('/wishpool/');
+	await page.getByRole('searchbox', { name: '搜尋願望' }).fill('不存在的願望');
+	await expect(page.getByText('沒有符合的願望')).toBeVisible();
+	const settled = requests;
+	await page.waitForTimeout(500);
+	expect(requests).toBe(settled);
 });
 
 test('search covers wishes that are not loaded yet and offers the query as a new wish', async ({
@@ -399,9 +418,15 @@ test('wish pool stays readable in the 12 locale, appearance, and viewport states
 	page
 }) => {
 	test.slow();
-	await page.route('**/api/wishes**', (route) =>
-		route.fulfill({ json: { data: routeByStatus(new URL(route.request().url())) } })
-	);
+	// Enough wishes for the search, sort and category controls to appear.
+	const board = [
+		...seedWishes,
+		...seedWishes.map((wish) => ({ ...wish, id: `${wish.id}-2`, title: `${wish.title}（二）` }))
+	];
+	await page.route('**/api/wishes**', (route) => {
+		const fulfilled = new URL(route.request().url()).searchParams.get('status') === 'fulfilled';
+		return route.fulfill({ json: { data: fulfilled ? fulfilledWishes : board } });
+	});
 	const screenshotDirectory = process.env.VISUAL_AUDIT_SCREENSHOTS;
 	for (const viewport of [
 		{ name: 'desktop', width: 1440, height: 900 },
@@ -422,7 +447,8 @@ test('wish pool stays readable in the 12 locale, appearance, and viewport states
 				await page.reload();
 				const pool = page.locator('#wishes');
 				await pool.evaluate((element) => element.scrollIntoView({ block: 'start' }));
-				await expect(pool.getByText(seedWishes[0].title)).toBeVisible();
+				await expect(pool.getByText(seedWishes[0].title, { exact: true })).toBeVisible();
+				await expect(pool.locator('.wish-filter')).toBeVisible();
 				for (const tab of ['open', 'fulfilled'] as const) {
 					if (tab === 'fulfilled') {
 						await pool.locator('#wish-tab-fulfilled').click();

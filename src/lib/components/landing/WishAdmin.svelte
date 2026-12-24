@@ -428,7 +428,7 @@
 		<div class="list-heading">
 			<div>
 				<span>{visibilityLabel(visibility)}</span>
-				<strong>{loading ? '–' : filteredWishes.length}</strong>
+				<strong>{loading || (loadFailed && wishes.length === 0) ? '–' : filteredWishes.length}</strong>
 			</div>
 			<p>{m.wish_admin_list_hint()}</p>
 		</div>
@@ -655,6 +655,7 @@
 	}
 	.auth-copy h2 {
 		font-size: clamp(1.35rem, 3vw, 1.75rem);
+		font-weight: 700;
 		line-height: 1.15;
 	}
 	.auth-copy p,
