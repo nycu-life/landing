@@ -290,3 +290,27 @@ test('the menu marks only the home chapter on screen', async ({ page }) => {
 	await page.goto('/news/');
 	await expect(current).toHaveText('最新消息');
 });
+
+test('the opening line and sticker buttons stay legible on phones in both appearances', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	for (const path of ['/', '/en/']) {
+		await page.goto(path);
+		// The story clips sideways overflow, so page width alone cannot reveal a cut line.
+		for (const part of await page.locator('.scroll-hint > :visible, .gacha-machine').all()) {
+			const box = (await part.boundingBox())!;
+			expect.soft(box.x, path).toBeGreaterThanOrEqual(0);
+			expect.soft(box.x + box.width, path).toBeLessThanOrEqual(390);
+		}
+	}
+	for (const theme of ['light', 'dark']) {
+		await page.addInitScript((value) => localStorage.setItem('nycu-life-theme', value), theme);
+		await page.goto('/products/');
+		await expect(page.locator('.product-entry-body > p a').first()).toHaveCSS(
+			'color',
+			'rgb(255, 255, 255)'
+		);
+	}
+});

@@ -130,7 +130,7 @@ for (const locale of ['zh-tw', 'en']) {
 		return result;
 	};
 	/** 最新消息 / 開發日誌 / 漫畫 switcher, with the current section marked. */
-	const readingTabs = async (current) =>
+	const readingTabs = async (current, marks = {}) =>
 		render(await read('partials/reading-tabs.hbs'), {
 			...Object.fromEntries(
 				['news', 'devlog', 'comics'].map((section) => [
@@ -143,7 +143,8 @@ for (const locale of ['zh-tw', 'en']) {
 				current === 'comics'
 					? ''
 					: '{{#get "posts" filter="tag:[hash-comics,comics]" limit="1" fields="id"}}{{#if posts}}',
-			comicsClose: current === 'comics' ? '' : '{{/if}}{{/get}}'
+			comicsClose: current === 'comics' ? '' : '{{/if}}{{/get}}',
+			...marks
 		});
 	await mkdir(path.join(output, `partials/${locale}`), { recursive: true });
 	for (const partial of ['home', 'header', 'footer', 'machine'])
@@ -186,7 +187,13 @@ for (const locale of ['zh-tw', 'en']) {
 		await writeFile(
 			path.join(output, `${kind}.hbs`),
 			render(await read('index.hbs'), {
-				readingTabs: await readingTabs(''),
+				// A topic belongs to the section of its newest post.
+				readingTabs: await readingTabs('', {
+					newsCurrent:
+						'{{#foreach posts}}{{#if @first}}{{#has tag="#devlog, devlog, #comics, comics"}}{{else}} aria-current="true"{{/has}}{{/if}}{{/foreach}}',
+					devlogCurrent:
+						'{{#foreach posts}}{{#if @first}}{{#has tag="#comics, comics"}}{{else}}{{#has tag="#devlog, devlog"}} aria-current="true"{{/has}}{{/has}}{{/if}}{{/foreach}}'
+				}),
 				gridClass: '',
 				sectionEyebrow: escape(copy[`eyebrow_${kind}`]),
 				sectionTitle: `{{#${kind}}}{{name}}{{/${kind}}}`,

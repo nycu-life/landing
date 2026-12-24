@@ -35,6 +35,51 @@ for (const link of document.querySelectorAll('.topbar-nav .nav a, .topbar-menu .
 	if (current && new URL(link.href, location.href).origin === location.origin)
 		link.setAttribute('aria-current', 'page');
 }
+// The products page belongs to the 產品 menu item even when that links to the home chapter.
+if (/^\/(?:en\/)?products\/$/.test(location.pathname))
+	for (const link of document.querySelectorAll('.topbar .nav a'))
+		if (link.hash === '#products') link.setAttribute('aria-current', 'page');
+
+// Chinese has no spaces, so a heading can break inside a word (「對／比」). Mark the word
+// boundaries and let the browser break only there.
+if (!english && window.Intl?.Segmenter) {
+	const words = new Intl.Segmenter('zh-Hant', { granularity: 'word' });
+	const phrase = (node) => {
+		const parts = [...words.segment(node.data)].map((part) => part.segment);
+		if (parts.length < 2) return;
+		const pieces = document.createDocumentFragment();
+		parts.forEach((part, index) => {
+			// Never offer a break before closing punctuation or after an opening bracket.
+			if (index && !/^[\p{P}\s]/u.test(part) && !/[\p{Ps}\p{Pi}]$/u.test(parts[index - 1]))
+				pieces.append(document.createElement('wbr'));
+			pieces.append(part);
+		});
+		node.replaceWith(pieces);
+	};
+	for (const heading of document.querySelectorAll(
+		'.article-title, .native-post-copy h2, .page-title, .section-title, .join-card-hook, .faq-question-text, .wish-invite h2, .scroll-hint span'
+	)) {
+		for (const node of [...heading.childNodes]) if (node.nodeType === Node.TEXT_NODE) phrase(node);
+		heading.classList.add('phrased');
+	}
+}
+
+// A cover that cannot load becomes the tagged brand cover instead of an empty block.
+for (const cover of document.querySelectorAll('img.native-post-cover')) {
+	const replace = () => {
+		const fallback = document.createElement('span');
+		fallback.className = 'native-post-cover native-post-cover-fallback';
+		fallback.setAttribute('aria-hidden', 'true');
+		const label = document.createElement('span');
+		label.textContent =
+			cover.closest('.native-post-card')?.querySelector('.post-chip')?.textContent ?? 'NYCU LIFE';
+		fallback.append(label);
+		cover.replaceWith(fallback);
+	};
+	if (cover.complete && cover.currentSrc && !cover.naturalWidth) replace();
+	else cover.addEventListener('error', replace, { once: true });
+}
+
 const menuButton = document.querySelector('.menu-toggle');
 const menu = document.querySelector('#topbar-menu');
 const setMenu = (open) => {
