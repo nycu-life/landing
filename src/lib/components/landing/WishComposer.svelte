@@ -371,7 +371,7 @@
 	.wish-similar button[aria-pressed='true'] {
 		border-color: var(--wish-fill);
 		background: var(--wish-fill);
-		color: #fff;
+		color: var(--wish-on-fill);
 	}
 	.wish-more-fields {
 		display: grid;

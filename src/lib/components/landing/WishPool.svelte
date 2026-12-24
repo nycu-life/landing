@@ -609,11 +609,12 @@
 		--wish-outline: #000033;
 		--wish-shadow: #ccccff;
 		--wish-tape: rgba(196, 203, 255, 0.68);
-		--wish-tape-line: rgba(36, 98, 255, 0.28);
-		--wish-line: #2462ff;
+		--wish-tape-line: rgba(51, 102, 255, 0.28);
+		--wish-line: #3366ff;
 		--wish-field-line: #6b7a9c;
-		--wish-fill: #3136ff;
-		--wish-text: #1436e0;
+		--wish-fill: var(--brand);
+		--wish-on-fill: #fff;
+		--wish-text: var(--brand-ink);
 		--wish-tint: #eef0ff;
 		--wish-ok: #0d7a52;
 		--wish-error: #b92f23;
@@ -629,8 +630,9 @@
 		--wish-tape-line: rgba(143, 168, 255, 0.5);
 		--wish-line: #8aa9ff;
 		--wish-field-line: #8c9db4;
-		--wish-fill: #4a57ff;
-		--wish-text: #b9cbff;
+		--wish-fill: var(--brand);
+		--wish-on-fill: var(--base);
+		--wish-text: var(--brand-ink);
 		--wish-tint: #1c2a4a;
 		--wish-ok: #6fd6a8;
 		--wish-error: #ff9c8a;
@@ -702,7 +704,7 @@
 	}
 	.wish-tabs button.active {
 		background: var(--wish-fill);
-		color: #fff;
+		color: var(--wish-on-fill);
 	}
 	.wish-board-lede,
 	.wish-results {
@@ -817,7 +819,7 @@
 	.wish-filter button[aria-pressed='true'] {
 		border-color: var(--wish-fill);
 		background: var(--wish-fill);
-		color: #fff;
+		color: var(--wish-on-fill);
 	}
 	.wish-sort-error {
 		grid-column: 1 / -1;
@@ -887,7 +889,7 @@
 	.wish-retry.is-primary {
 		border-color: var(--wish-fill);
 		background: var(--wish-fill);
-		color: #fff;
+		color: var(--wish-on-fill);
 	}
 	.wish-retry:disabled {
 		opacity: 0.6;

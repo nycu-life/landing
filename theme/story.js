@@ -150,7 +150,15 @@ if (storyEl) {
 			button.setAttribute('aria-pressed', String(selected));
 		}
 	};
+	const chapterLinks = [...document.querySelectorAll('.topbar .nav a')].filter(
+		(link) => link.hash && link.pathname === location.pathname
+	);
 	const syncStory = () => {
+		for (const link of chapterLinks) {
+			if (!reducedMotion && link.hash === `#${chapters[chapterIndex].id}`)
+				link.setAttribute('aria-current', 'location');
+			else link.removeAttribute('aria-current');
+		}
 		storyEl.dataset.storyStep = String(chapterIndex);
 		storyEl.dataset.storyStepName = chapters[chapterIndex].id;
 		storyEl.querySelectorAll('.story-scene').forEach((scene, index) => {

@@ -1,5 +1,5 @@
 <nav class="reading-tabs" aria-label="{{copy 'reading_nav_aria'}}">
     <a href="/news/"[[newsCurrent]]>{{copy 'news_title'}}</a>
     <a href="/devlog/"[[devlogCurrent]]>{{copy 'nav_devlog'}}</a>
-    {{#get "posts" filter="tag:[hash-comics,comics]" limit="1" fields="id"}}{{#if posts}}<a href="/comics/"[[comicsCurrent]]>{{copy 'nav_comics_short'}}</a>{{/if}}{{/get}}
+    [[comicsOpen]]<a href="/comics/"[[comicsCurrent]]>{{copy 'nav_comics_short'}}</a>[[comicsClose]]
 </nav>

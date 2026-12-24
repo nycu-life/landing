@@ -277,7 +277,7 @@
 		height: 1.25rem;
 		border-radius: 50%;
 		background: var(--wish-fill);
-		color: #fff;
+		color: var(--wish-on-fill);
 		font-size: 0.7rem;
 		font-weight: 800;
 	}
@@ -314,7 +314,7 @@
 	.wish-support.supported {
 		border-color: var(--wish-fill);
 		background: var(--wish-fill);
-		color: #fff;
+		color: var(--wish-on-fill);
 	}
 	.wish-support:focus-visible,
 	.wish-card-detail summary:focus-visible {

@@ -575,5 +575,6 @@
 	"wish_admin_undo": "Undo",
 	"wish_admin_notice_undone": "The last change was undone.",
 	"wish_admin_draft_kept": "Your unsaved reply from before the session expired is still here.",
-	"wish_admin_draft_note": "Your unsaved reply is kept and comes back after you sign in."
+	"wish_admin_draft_note": "Your unsaved reply is kept and comes back after you sign in.",
+	"story_hero_what": "The campus app by NYCU students: buses, courses, events and maps"
 }

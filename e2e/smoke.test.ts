@@ -120,9 +120,9 @@ test('home renders the published-prototype chapter structure', async ({ page }) 
 		};
 	});
 	expect(desktopMachine.width / desktopMachine.stageWidth).toBeGreaterThanOrEqual(0.44);
-	await expect(story(page)).toContainText('ABOUT US');
+	await expect(story(page)).toContainText('關於我們');
 	await expect(story(page)).toContainText('FAQ');
-	await expect(story(page)).toContainText('JOIN THE TEAM');
+	await expect(story(page)).toContainText('夥伴招募');
 	// One card per role (#63): all six roles use the shared recruitment form while the
 	// window is open; outside it (#100) the links go away and every card is stamped.
 	const joinCards = page.locator('#join .join-card');

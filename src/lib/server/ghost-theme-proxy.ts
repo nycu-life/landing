@@ -134,7 +134,7 @@ function unavailablePage(pathname: string, retryHref: string): string {
 		? {
 				lang: 'en',
 				title: 'This page cannot load right now',
-				lede: 'Our content service is not responding. Please refresh in a moment. The Wish Pool is not affected and still takes wishes.',
+				lede: 'Something went wrong on our side and it is coming back. Refresh in a moment; the Wish Pool still works.',
 				retry: 'Refresh',
 				wish: 'Go to the Wish Pool',
 				wishShort: 'Wish Pool',
@@ -143,7 +143,7 @@ function unavailablePage(pathname: string, retryHref: string): string {
 		: {
 				lang: 'zh-tw',
 				title: '頁面暫時打不開',
-				lede: '網站內容服務沒有回應，請稍後重新整理。許願池不受影響，仍然可以許願。',
+				lede: '我們這邊出了點狀況，正在恢復。稍後重新整理就好，許願池仍然可以使用。',
 				retry: '重新整理',
 				wish: '前往許願池',
 				wishShort: '許願池',
@@ -158,8 +158,8 @@ function unavailablePage(pathname: string, retryHref: string): string {
 <title>${copy.title}｜NYCU LIFE</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('nycu-life-theme')==='dark'?'dark':'light'}catch{}</script>
 <style>
-:root{--base:#f4f6fb;--surface:#fff;--ink:#17212e;--ink-soft:#5d6b7a;--brand:#0045f2;--line:rgba(0,69,242,.3);color-scheme:light}
-:root[data-theme=dark]{--base:#0b1220;--surface:#131f33;--ink:#edf4ff;--ink-soft:#b5c3d6;--brand:#79a4ff;--line:rgba(121,164,255,.35);color-scheme:dark}
+:root{--base:#f4f6fb;--surface:#fff;--ink:#17212e;--ink-soft:#5d6b7a;--brand:#33f;--line:rgba(51,51,255,.3);color-scheme:light}
+:root[data-theme=dark]{--base:#0b1220;--surface:#131f33;--ink:#edf4ff;--ink-soft:#b5c3d6;--brand:#93a5ff;--line:rgba(147,165,255,.35);color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:var(--base);color:var(--ink);font-family:Roboto,'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr auto}
 header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.1rem clamp(1.25rem,4vw,2.5rem);border-bottom:1px solid rgba(127,140,160,.2)}

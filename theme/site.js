@@ -26,9 +26,12 @@ for (const button of themeButtons)
 // (/devlog/<slug>/ → 開發日誌). aria-current carries the state the styles show.
 for (const link of document.querySelectorAll('.topbar-nav .nav a, .topbar-menu .nav a')) {
 	const path = new URL(link.href, location.href).pathname;
+	// Ghost also calls every #chapter link of the open page current; the home story marks
+	// the one chapter on screen instead (theme/story.js).
 	const current =
-		link.closest('.nav-current') ||
-		(path !== '/' && path !== '/en/' && !link.hash && location.pathname.startsWith(path));
+		!link.hash &&
+		(link.closest('.nav-current') ||
+			(path !== '/' && path !== '/en/' && location.pathname.startsWith(path)));
 	if (current && new URL(link.href, location.href).origin === location.origin)
 		link.setAttribute('aria-current', 'page');
 }

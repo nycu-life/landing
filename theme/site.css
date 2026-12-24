@@ -634,7 +634,7 @@ html:has(.prototype-story) {
 		grid-template-columns: 1fr;
 	}
 	.product-entry-shot {
-		max-width: 14rem;
+		width: 14rem;
 		margin-inline: auto;
 	}
 }
@@ -788,20 +788,8 @@ html:has(.prototype-story) {
 	gap: 0.4rem;
 	min-height: 2.75rem;
 	margin-top: 0.25rem;
-	padding: 0 1.25rem;
-	border-radius: 999px;
-	background: var(--brand);
-	color: #fff;
 	font-weight: 700;
 	text-decoration: none;
-}
-:root[data-theme='dark'] .collection-empty-link,
-:root[data-theme='dark'] .status-primary {
-	color: var(--base);
-}
-.collection-empty-link:hover,
-.status-primary:hover {
-	filter: brightness(1.08);
 }
 .collection-empty-link:focus-visible,
 .status-actions a:focus-visible {
@@ -893,10 +881,10 @@ html:has(.prototype-story) {
 
 /* Current section in the top bar (theme/site.js sets aria-current), matching the
    Wish Pool's Svelte top bar. */
-.topbar-nav .nav a[aria-current='page'] {
+.topbar-nav .nav a[aria-current] {
 	color: var(--brand);
 }
-.topbar-nav .nav a[aria-current='page']::after {
+.topbar-nav .nav a[aria-current]::after {
 	content: '';
 	position: absolute;
 	left: 0;
@@ -906,7 +894,7 @@ html:has(.prototype-story) {
 	border-radius: 2px;
 	background: currentColor;
 }
-.topbar-menu .nav a[aria-current='page'] {
+.topbar-menu .nav a[aria-current] {
 	color: var(--brand);
 	font-weight: 750;
 }
@@ -1121,6 +1109,7 @@ html:has(.prototype-story) {
 	font-size: 0.9rem;
 	letter-spacing: 0;
 	text-align: center;
+	text-wrap: balance;
 	animation: none;
 }
 .ghost-theme .scroll-hint strong {
@@ -1145,7 +1134,7 @@ html:has(.prototype-story) {
 	transform: none;
 	opacity: 1;
 }
-.ghost-theme:not(.story-enhanced) .scroll-hint span {
+.ghost-theme:not(.story-enhanced) .scroll-cue {
 	display: none;
 }
 /* Rings and the hand bleed past the phone on purpose; without the pinned stage they
@@ -1447,4 +1436,217 @@ html:has(.prototype-story) {
 .ghost-theme .product-dots button.active::before {
 	width: 1.4rem;
 	background: var(--brand);
+}
+
+/* The next step of a page always wears the designer's sticker, as on the home page and
+   the Wish Pool; plain pills and text links are secondary. */
+.ghost-theme
+	:is(
+		.product-entry-body > p a,
+		.collection-empty-link,
+		.status-primary,
+		.section-start,
+		.about-wish-link
+	) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	width: 11.5rem;
+	max-width: 100%;
+	height: 4.37rem;
+	min-height: 0;
+	padding: 0 1.25rem 0.15rem;
+	border: 0;
+	border-radius: 0;
+	background: url('./ui/wish-default.svg') center / 100% 100% no-repeat;
+	box-shadow: none;
+	color: #fff;
+	font-size: 1rem;
+	font-weight: 700;
+	filter: none;
+	transition: transform 0.18s ease;
+}
+.ghost-theme
+	:is(
+		.product-entry-body > p a,
+		.collection-empty-link,
+		.status-primary,
+		.section-start,
+		.about-wish-link
+	):hover {
+	background-color: transparent;
+	background-image: url('./ui/wish-hover.svg');
+	color: #172235;
+	transform: translateY(-2px);
+}
+.ghost-theme .product-entry-body > p a {
+	margin-left: -0.35rem;
+}
+:root:lang(zh) :is(.eyebrow, .about-eyebrow) {
+	letter-spacing: 0.04em;
+}
+.ghost-theme .eyebrow {
+	color: var(--brand);
+}
+.scroll-cue {
+	font-size: 0.85rem;
+}
+
+/* Screenshots keep their place and a quiet surface until they arrive. */
+.product-entry-shot img {
+	aspect-ratio: 9 / 19.5;
+	object-fit: cover;
+	background: var(--surface-3);
+	color: transparent;
+}
+
+/* Closed openings stay readable: the ink stamp and the greyed paper say "closed". */
+.ghost-theme .join-scene[data-recruiting='closed'] .join-card {
+	background: #f3f5f9;
+}
+.ghost-theme .join-scene[data-recruiting='closed'] .join-card > :not(.join-stamp),
+[data-recruiting='closed'] .join-card-desc > p {
+	opacity: 1;
+	filter: none;
+}
+.ghost-theme .join-scene[data-recruiting='closed'] .join-card-desc > p:first-child {
+	background: #dfe4ee;
+	color: #3f4d6e;
+}
+.join-card-desc > p:first-child {
+	font-size: 0.78rem;
+}
+.join-card-desc > p:nth-child(2) {
+	color: #56657c;
+	font-size: 0.72rem;
+}
+.ghost-theme .join-card p.join-card-hook {
+	font-size: 0.92rem;
+}
+.join-card-desc > p:nth-child(3) {
+	color: #46566f;
+	font-size: 0.85rem;
+}
+@media (min-width: 768px) and (max-height: 780px) {
+	.story-enhanced .join-card-desc > p:nth-child(3) {
+		font-size: 0.76rem;
+		line-height: 1.5;
+	}
+}
+
+/* FAQ on phones and tablets: a paper pad that grows with its answers. In the pinned
+   story it stops at the stage and scrolls, with a fade that shows there is more. */
+@media (min-width: 901px) {
+	.ghost-theme .notebook {
+		width: min(62vw, 52rem, calc((100dvh - 8.5rem) * 1.27));
+	}
+	.ghost-theme .faq-item .faq-answer p {
+		font-size: 1rem;
+		line-height: 1.7;
+	}
+	.ghost-theme .faq-item summary {
+		min-height: 3.1rem;
+		font-size: 1.12rem;
+	}
+}
+@media (max-width: 900px) {
+	.ghost-theme .notebook {
+		--ring: 1.5rem;
+		width: min(calc(100% - 1rem), 36rem);
+		height: auto;
+		padding-top: 1.35rem;
+		overflow: visible;
+	}
+	.ghost-theme .notebook-art {
+		display: none;
+	}
+	.ghost-theme .notebook::before {
+		content: '';
+		position: absolute;
+		z-index: 2;
+		top: 0.2rem;
+		left: 1rem;
+		right: 1rem;
+		height: 2.4rem;
+		background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 38'%3E%3Cg fill='none' stroke='%234b628f' stroke-width='2'%3E%3Cellipse cx='12' cy='17' rx='6' ry='15' fill='none'/%3E%3Ccircle cx='15' cy='31' r='2.5' fill='%234b628f'/%3E%3C/g%3E%3C/svg%3E")
+			0 0 / var(--ring) 100% round;
+		pointer-events: none;
+	}
+	.ghost-theme .faq-list {
+		position: relative;
+		inset: auto;
+		padding: 2.4rem 1.35rem 1.1rem;
+		border: 2px solid #4b628f;
+		border-radius: 0.6rem;
+		background:
+			linear-gradient(#4b628f12 1px, transparent 1px) 0 0 / 1.5rem 1.5rem,
+			linear-gradient(90deg, #4b628f12 1px, transparent 1px) 0 0 / 1.5rem 1.5rem,
+			#fff;
+		box-shadow:
+			6px 6px 0 -2px #f1f1f3,
+			6px 6px 0 0 #4b628f;
+	}
+	.story-enhanced .faq-list {
+		max-height: calc(var(--stage-height) - 6rem);
+	}
+	.ghost-theme .faq-list > strong {
+		margin-bottom: 0.4rem;
+		font-size: 2.4rem;
+	}
+	.ghost-theme .faq-item summary {
+		min-height: 3rem;
+		padding-block: 0.6rem;
+		gap: 1rem;
+		font-size: 1.02rem;
+		line-height: 1.45;
+	}
+	.ghost-theme .faq-item:last-child {
+		border-bottom: 0;
+	}
+	.ghost-theme .faq-answer,
+	.ghost-theme .faq-answer p {
+		max-width: none;
+		font-size: 0.97rem;
+		line-height: 1.65;
+	}
+}
+
+/* Reduced motion: chapters are ordinary sections, so they take ordinary room. */
+@media (min-width: 901px) {
+	.ghost-theme:not(.story-enhanced) .story-scene,
+	.ghost-theme:not(.story-enhanced) .section-shell {
+		min-height: 0;
+	}
+	.ghost-theme:not(.story-enhanced) .section-shell {
+		padding-block: 4rem;
+	}
+	.ghost-theme:not(.story-enhanced) .hero-scene {
+		padding-block: 2.5rem 3rem;
+	}
+	.ghost-theme:not(.story-enhanced) .product-shell {
+		min-height: 44rem;
+	}
+}
+@media (max-width: 900px) {
+	.ghost-theme:not(.story-enhanced) .section-shell {
+		padding-block: 2.5rem;
+	}
+}
+
+/* Phones: the closed stamp has its own corner below the text. */
+@media (max-width: 767px) {
+	.ghost-theme .join-scene[data-recruiting='closed'] .join-card {
+		padding-bottom: 5.25rem;
+	}
+}
+@media (min-width: 768px) {
+	/* Beside the stamp, not under it. */
+	[data-recruiting='closed'] .join-card-desc > p:nth-child(2) {
+		margin-right: 4.8rem;
+	}
+}
+.join-next span {
+	text-decoration: none;
+	display: inline-block;
 }

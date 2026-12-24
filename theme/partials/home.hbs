@@ -17,7 +17,7 @@
             {{/get}}
             {{!-- The original scroll cue under the machine carries the same editable line, so a first
                  visit says what this is without drawing over the artwork. --}}
-            {{#get "pages" filter="slug:theme-[[locale]]-hero" limit="1"}}{{#foreach pages}}<div class="scroll-hint" aria-hidden="true"><strong>{{title}}</strong><span>{{copy 'story_scroll_cue'}} ↓</span></div>{{/foreach}}{{/get}}
+            {{#get "pages" filter="slug:theme-[[locale]]-hero" limit="1"}}{{#foreach pages}}<div class="scroll-hint" aria-hidden="true"><strong>{{title}}</strong><span>{{copy 'story_hero_what'}}</span><span class="scroll-cue">{{copy 'story_scroll_cue'}} ↓</span></div>{{/foreach}}{{/get}}
         </section>
         <section id="about" class="story-scene about-scene" aria-label="{{copy 'story_about_label'}}">
             <div class="section-shell about-shell">

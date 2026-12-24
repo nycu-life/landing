@@ -131,15 +131,20 @@ for (const locale of ['zh-tw', 'en']) {
 	};
 	/** 最新消息 / 開發日誌 / 漫畫 switcher, with the current section marked. */
 	const readingTabs = async (current) =>
-		render(
-			await read('partials/reading-tabs.hbs'),
-			Object.fromEntries(
+		render(await read('partials/reading-tabs.hbs'), {
+			...Object.fromEntries(
 				['news', 'devlog', 'comics'].map((section) => [
 					`${section}Current`,
 					section === current ? ' aria-current="page"' : ''
 				])
-			)
-		);
+			),
+			// Comics stay unlinked until an episode exists, except on their own page.
+			comicsOpen:
+				current === 'comics'
+					? ''
+					: '{{#get "posts" filter="tag:[hash-comics,comics]" limit="1" fields="id"}}{{#if posts}}',
+			comicsClose: current === 'comics' ? '' : '{{/if}}{{/get}}'
+		});
 	await mkdir(path.join(output, `partials/${locale}`), { recursive: true });
 	for (const partial of ['home', 'header', 'footer', 'machine'])
 		await writeFile(

@@ -278,3 +278,15 @@ test('Escape only moves focus while the phone menu is open', async ({ page }) =>
 	await expect(page.locator('#topbar-menu')).toBeHidden();
 	await expect(toggle).toBeFocused();
 });
+
+test('the menu marks only the home chapter on screen', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const current = page.locator('.topbar-nav [aria-current]');
+	await page.goto('/?motion=on');
+	await expect(page.locator('.prototype-story')).toHaveAttribute('data-story-ready', 'true');
+	await expect(current).toHaveCount(0);
+	await page.locator('.topbar-nav').getByRole('link', { name: 'FAQ' }).click();
+	await expect(current).toHaveText('FAQ');
+	await page.goto('/news/');
+	await expect(current).toHaveText('最新消息');
+});
