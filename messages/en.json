@@ -576,5 +576,15 @@
 	"wish_admin_notice_undone": "The last change was undone.",
 	"wish_admin_draft_kept": "Your unsaved reply from before the session expired is still here.",
 	"wish_admin_draft_note": "Your unsaved reply is kept and comes back after you sign in.",
-	"story_hero_what": "The campus app by NYCU students: buses, courses, events and maps"
+	"story_hero_what": "The campus app by NYCU students: buses, courses, events and maps",
+	"nav_download_short": "Get app",
+	"story_products_tabs": "Choose a product",
+	"story_join_show": "See what each role does",
+	"story_join_hide": "Hide role details",
+	"story_join_news": "See the news",
+	"wish_how_title": "After you make a wish",
+	"wish_how_review": "The team checks it, then posts it anonymously",
+	"wish_how_support": "+1s show the team how many people need it",
+	"wish_how_reply": "The team replies, and it moves to Fulfilled when done",
+	"wish_admin_reopen_confirm": "Reopening clears the original fulfilled date; marking it again uses that day instead. Reopen this wish?"
 }

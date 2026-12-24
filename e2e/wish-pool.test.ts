@@ -270,8 +270,9 @@ test('search covers wishes that are not loaded yet and offers the query as a new
 	await expect(page.getByText('沒有符合的願望')).toBeVisible();
 	await page.getByRole('button', { name: '許下「游泳池水溫」' }).click();
 	await expect(page.getByRole('textbox', { name: '一句話說出你的願望' })).toHaveValue('游泳池水溫');
+	// Leaving the search returns to the pages shown before it.
 	await page.getByRole('button', { name: '清除條件' }).click();
-	await expect(page.locator('.wish-card')).toHaveCount(30);
+	await expect(page.locator('.wish-card')).toHaveCount(24);
 });
 
 test('fulfilled tab shows completed wishes with team replies inside the same page', async ({

@@ -73,7 +73,15 @@
 		{/each}
 	</nav>
 	<div class="topbar-actions">
-		<a class="download-link" href="{base}/install/" data-sveltekit-reload>{m.nav_download()}</a>
+		<a
+			class="download-link"
+			href="{base}/install/"
+			aria-label={m.nav_download()}
+			data-sveltekit-reload
+			><span class="download-long">{m.nav_download()}</span><span class="download-short"
+				>{m.nav_download_short()}</span
+			></a
+		>
 		<!-- Designer's blob sticker; the baked label is erased and replaced by live, translated text. -->
 		<a
 			class="sticker-link"
@@ -266,6 +274,9 @@
 		padding: 0 1rem;
 		font-size: 0.85rem;
 	}
+	.download-short {
+		display: none;
+	}
 	.download-link:hover {
 		background: var(--brand-soft);
 	}
@@ -446,9 +457,16 @@
 		}
 	}
 	@media (max-width: 680px) {
-		/* Phones have room for one call to action in the bar; the menu carries the download. */
-		.download-link {
+		/* Phones: the short label fits beside the sticker and the menu. */
+		.download-long {
 			display: none;
+		}
+		.download-short {
+			display: inline;
+		}
+		.download-link {
+			height: 2.35rem;
+			padding: 0 0.7rem;
 		}
 		.topbar-actions {
 			gap: 0.45rem;
@@ -464,10 +482,13 @@
 			gap: 0.5rem;
 		}
 		.topbar-brand img {
-			width: 8rem;
+			width: 6.9rem;
 		}
 	}
-	@media (max-width: 360px) {
+	@media (max-width: 374px) {
+		.download-link {
+			display: none;
+		}
 		.topbar {
 			gap: 0.35rem;
 		}

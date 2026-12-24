@@ -12,13 +12,16 @@
 		openWishes,
 		create,
 		onpublished,
-		onsupport
+		onsupport,
+		supportError
 	}: {
 		/** Loaded open wishes, checked for near-duplicates while typing. */
 		openWishes: Wish[];
 		create: (draft: Draft) => Promise<{ wish: Wish; pending: boolean }>;
 		onpublished: (wish: Wish) => void;
 		onsupport: (wish: Wish) => void;
+		/** The wish whose last +1 failed; its card may be filtered out of view. */
+		supportError: { id: string; message: string };
 	} = $props();
 
 	const MIN_TITLE = 4;
@@ -42,7 +45,11 @@
 	export async function start(prefill = '') {
 		sent = null;
 		open = true;
-		if (prefill) title = prefill.slice(0, MAX_TITLE);
+		if (prefill) {
+			title = [...prefill].slice(0, MAX_TITLE).join('');
+			error = '';
+			titleInvalid = false;
+		}
 		await tick();
 		titleInput?.scrollIntoView({ block: 'center' });
 		titleInput?.focus({ preventScroll: true });
@@ -85,7 +92,9 @@
 
 	function onTitleKeydown(event: KeyboardEvent) {
 		// Enter sends, as in a one-line field, but never while an input method is composing.
-		if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+		// Safari ends the composition first and marks that Enter with key code 229.
+		if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229)
+			return;
 		event.preventDefault();
 		titleInput?.form?.requestSubmit();
 	}
@@ -170,6 +179,9 @@
 						</li>
 					{/each}
 				</ul>
+				{#if similar.some((wish) => wish.id === supportError.id)}
+					<p class="wish-similar-error">{supportError.message}</p>
+				{/if}
 			</div>
 		{/if}
 		<div class="wish-more-fields">
@@ -329,6 +341,10 @@
 		color: var(--ink-soft);
 		font-size: 0.88rem;
 		line-height: 1.5;
+	}
+	.wish-similar .wish-similar-error {
+		color: var(--wish-error);
+		font-weight: 650;
 	}
 	.wish-similar ul {
 		display: grid;

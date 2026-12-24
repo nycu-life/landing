@@ -36,6 +36,7 @@
         {{#get "pages" filter="tag:hash-theme-product-[[locale]]" order="published_at asc" limit="100"}}
             <div class="section-shell product-shell">
                 <div class="product-copy-stack">
+                    <div class="product-tabs" role="group" aria-label="{{copy 'story_products_tabs'}}">{{#foreach pages}}<button type="button" data-select-product="{{@index}}" class="{{#if @first}}active{{/if}}" aria-pressed="{{#if @first}}true{{else}}false{{/if}}">{{title}}</button>{{/foreach}}</div>
                     {{#foreach pages}}
                     <article class="product-copy" data-product-index="{{@index}}">
                         <h2>{{title}}</h2><p>{{custom_excerpt}}</p><div class="native-product-content">{{content}}</div>
@@ -55,7 +56,6 @@
                         <img class="device-cable" src="{{asset 'story/designer/hand/cable-v2.svg'}}" alt="">
                     </div>
                     <button type="button" class="arrow next" aria-label="[[nextProduct]]" data-product-direction="1"><img class="arrow-face arrow-face-default" src="{{asset 'ui/arrow-default-right.svg'}}" alt=""><img class="arrow-face arrow-face-hover" src="{{asset 'ui/arrow-hover-right.svg'}}" alt=""><img class="arrow-face arrow-face-pressed" src="{{asset 'ui/arrow-pressed-right.svg'}}" alt=""></button>
-                    <div class="product-dots" aria-label="{{copy 'story_products_label'}}">{{#foreach pages}}<button type="button" data-select-product="{{@index}}" class="{{#if @first}}active{{/if}}" aria-label="{{title}}" aria-pressed="{{#if @first}}true{{else}}false{{/if}}"></button>{{/foreach}}</div>
                 </div>
             </div>
         {{/get}}
@@ -74,8 +74,8 @@
         {{#foreach pages}}
         <section id="join" class="story-scene join-scene" aria-label="{{copy 'story_join_label'}}" data-recruiting="{{#has tag='#recruiting'}}open{{else}}closed{{/has}}">
             <div class="section-shell join-shell">
-                <div class="join-head"><span class="eyebrow">{{copy 'story_join_eyebrow'}}</span><h2>{{title}}</h2>{{content}}{{#has tag='#recruiting'}}{{else}}<a class="join-next" href="/news/">{{copy 'story_join_closed_next'}} <span aria-hidden="true">→</span></a>{{/has}}</div>
-                <ul class="join-cards" tabindex="0" aria-label="{{copy 'story_join_label'}}">
+                <div class="join-head"><span class="eyebrow">{{copy 'story_join_eyebrow'}}</span><h2>{{title}}</h2>{{content}}{{#has tag='#recruiting'}}{{else}}<p class="join-closed"><span class="join-status">{{copy 'story_join_stamp_term'}} {{copy 'story_join_stamp_semester'}} · {{copy 'story_join_stamp_closed'}}</span> {{copy 'story_join_closed_next'}}</p><p class="join-actions"><a class="join-news" href="/news/">{{copy 'story_join_news'}} <span aria-hidden="true">→</span></a><button type="button" class="join-toggle" aria-expanded="false" aria-controls="join-roles" data-label-show="{{copy 'story_join_show'}}" data-label-hide="{{copy 'story_join_hide'}}" hidden>{{copy 'story_join_show'}}</button></p>{{/has}}</div>
+                <ul class="join-cards" id="join-roles" tabindex="0" aria-label="{{copy 'story_join_label'}}">
                     {{#get "pages" filter="tag:hash-theme-role-[[locale]]" order="published_at asc" limit="100"}}
                         {{#foreach pages}}<li class="join-card"><span class="join-stamp"><span>{{copy 'story_join_stamp_term'}}</span><span>{{copy 'story_join_stamp_semester'}}</span><strong>{{copy 'story_join_stamp_closed'}}</strong></span><h3>{{title}}</h3><p class="join-card-hook">{{custom_excerpt}}</p><div class="join-card-desc">{{content}}</div></li>{{/foreach}}
                     {{/get}}

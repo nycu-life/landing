@@ -314,3 +314,24 @@ test('the opening line and sticker buttons stay legible on phones in both appear
 		);
 	}
 });
+
+test('closed openings fold to one line each and open on request', async ({ page }) => {
+	await page.goto('/?motion=on#join');
+	await expect(page.locator('.prototype-story')).toHaveAttribute('data-story-ready', 'true');
+	const toggle = page.locator('.join-toggle');
+	const detail = page.locator('.join-card-desc > p:nth-child(3)').first();
+	await expect(page.locator('.join-news')).toHaveAttribute('href', '/news/');
+	await expect(detail).toBeHidden();
+	await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	await expect(detail).toBeVisible();
+});
+
+test('the English machine speaks English', async ({ page, request }) => {
+	await page.goto('/en/');
+	const art = await page.locator('.gacha-machine source').first().getAttribute('srcset');
+	expect(art).toContain('gacha-mobile-en.svg');
+	const svg = await (await request.get(art!)).text();
+	expect(svg).toContain('Endless notices');
+	expect(svg).toContain('Missing buses');
+});

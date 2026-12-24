@@ -66,6 +66,36 @@ try {
 	await rm(generatedCss, { force: true });
 }
 await cp(path.join(root, 'static'), path.join(output, 'assets'), { recursive: true });
+// The three speech bubbles in the machine artwork are Chinese lettering. The English theme
+// keeps the drawing and sets its own words in the same places ([centre x, centre y, size]).
+const BUBBLES = {
+	公告信字: [['Endless notices']],
+	公車字: [['Missing buses']],
+	通識課字: [['Courses', 'always full']]
+};
+const BUBBLE_TEXT = {
+	mobile: { 公告信字: [600, 737, 48], 公車字: [370, 1140, 34], 通識課字: [963, 789, 42] },
+	tablet: { 公告信字: [598, 738, 38], 公車字: [400, 1026, 28], 通識課字: [1003, 727, 33] },
+	desktop: { 公告信字: [1075, 453, 38], 公車字: [961, 722, 28], 通識課字: [1680, 406, 33] }
+};
+for (const [variant, places] of Object.entries(BUBBLE_TEXT)) {
+	let art = await readFile(path.join(root, `static/story/designer/gacha-${variant}.svg`), 'utf8');
+	for (const [id, [x, y, size]] of Object.entries(places)) {
+		const [lines] = BUBBLES[id];
+		const text = lines
+			.map(
+				(line, index) =>
+					`<text x="${x}" y="${y + (index - (lines.length - 1) / 2) * size * 1.2}" dominant-baseline="central" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="${size}" fill="#bb2e31">${line}</text>`
+			)
+			.join('');
+		const lettering = new RegExp(
+			`(<g id="_${id}"[^>]*>\\s*<path[^>]*/>\\s*)<g class="[^"]*">[\\s\\S]*?</g>`
+		);
+		if (!lettering.test(art)) throw new Error(`gacha-${variant}.svg: bubble ${id} not found.`);
+		art = art.replace(lettering, `$1${text}`);
+	}
+	await writeFile(path.join(output, `assets/story/designer/gacha-${variant}-en.svg`), art);
+}
 await writeFile(
 	path.join(output, 'assets/site.js'),
 	`${await read('site.js')}\n${await read('story.js')}\n${await read('about.js')}`
@@ -106,6 +136,7 @@ for (const locale of ['zh-tw', 'en']) {
 		emptyHref: '/about/#milestones',
 		emptyCta: copy.devlog_empty_cta,
 		sectionExtra: '',
+		artLocale: english ? '-en' : '',
 		gridClass: 'is-featured',
 		minute: escape(copy.article_minute),
 		minutes: escape(copy.article_minutes)

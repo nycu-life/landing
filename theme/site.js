@@ -64,6 +64,21 @@ if (!english && window.Intl?.Segmenter) {
 	}
 }
 
+// While recruiting is closed the openings fold to one line each; the full text is a tap
+// away. Without JavaScript every card stays open.
+const roleToggle = document.querySelector('.join-toggle');
+if (roleToggle) {
+	const scene = roleToggle.closest('.join-scene');
+	const fold = (folded) => {
+		scene.classList.toggle('roles-folded', folded);
+		roleToggle.setAttribute('aria-expanded', String(!folded));
+		roleToggle.textContent = folded ? roleToggle.dataset.labelShow : roleToggle.dataset.labelHide;
+	};
+	roleToggle.hidden = false;
+	fold(true);
+	roleToggle.addEventListener('click', () => fold(!scene.classList.contains('roles-folded')));
+}
+
 // A cover that cannot load becomes the tagged brand cover instead of an empty block.
 for (const cover of document.querySelectorAll('img.native-post-cover')) {
 	const replace = () => {
@@ -76,7 +91,14 @@ for (const cover of document.querySelectorAll('img.native-post-cover')) {
 		fallback.append(label);
 		cover.replaceWith(fallback);
 	};
-	if (cover.complete && cover.currentSrc && !cover.naturalWidth) replace();
+	// Some browsers report a size-less SVG as 0 wide although it loaded.
+	if (
+		cover.complete &&
+		cover.currentSrc &&
+		!cover.naturalWidth &&
+		!/\.svg$/i.test(cover.currentSrc)
+	)
+		replace();
 	else cover.addEventListener('error', replace, { once: true });
 }
 

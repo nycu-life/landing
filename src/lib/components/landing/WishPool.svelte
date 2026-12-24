@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { base } from '$app/paths';
 	import { dev } from '$app/environment';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { m } from '$lib/paraglide/messages';
 	import { matchesWish } from '$lib/wish-search';
@@ -174,7 +174,24 @@
 		filtering && !moreFailed[activeTab] && (unasked || loadingMore[activeTab])
 	);
 	$effect(() => {
-		if (searching && unasked && !loadingMore[activeTab]) loadUpTo(totals[activeTab]);
+		if (searching && unasked && !loadingMore[activeTab]) {
+			beforeSearch[activeTab] ??= wanted[activeTab];
+			loadUpTo(totals[activeTab]);
+		}
+	});
+	/* Afterwards the board returns to the pages it showed, so later refreshes stay small. */
+	const beforeSearch: Partial<Record<WishStatus, number>> = {};
+	$effect(() => {
+		if (filtering) return;
+		untrack(() => {
+			for (const status of wishStatuses) {
+				const count = beforeSearch[status];
+				if (!count) continue;
+				delete beforeSearch[status];
+				wanted[status] = count;
+				lists[status] = lists[status].slice(0, count);
+			}
+		});
 	});
 	const sortLabel = (value: WishSort) =>
 		value === 'popular' ? m.wish_sort_popular() : m.wish_sort_newest();
@@ -187,6 +204,7 @@
 		let liveUpdates: EventSource | undefined;
 		let fallbackRefresh: ReturnType<typeof setInterval> | undefined;
 		const refreshing: Record<WishStatus, boolean> = { open: false, fulfilled: false };
+		const stale: Record<WishStatus, boolean> = { open: false, fulfilled: false };
 		const cleanup = () => {
 			controller.abort();
 			clearInterval(clock);
@@ -205,7 +223,12 @@
 		const showErrorFor: Record<WishStatus, boolean> = { open: false, fulfilled: false };
 		const fetchList = async (status: WishStatus, showError: boolean) => {
 			if (showError) showErrorFor[status] = true;
-			if (refreshing[status]) return;
+			if (refreshing[status]) {
+				// Something changed after the running request read the list: read it once more.
+				stale[status] = true;
+				return;
+			}
+			stale[status] = false;
 			refreshing[status] = true;
 			const count = wanted[status];
 			const order = sort;
@@ -231,12 +254,18 @@
 				if (loaded[status] && order === sort && order !== shownSort[status]) {
 					sort = shownSort[status];
 					sortFailed = true;
+					// The other tab may already be in the order that was just given up.
+					for (const other of wishStatuses)
+						if (loaded[other] && shownSort[other] !== sort) void fetchList(other, false);
 				}
 			} finally {
 				refreshing[status] = false;
 				showErrorFor[status] = false;
 				// "Load more" or a sort switch arrived while a request was in flight: fetch again.
-				if ((wanted[status] > count || sort !== order) && !controller.signal.aborted)
+				if (
+					(wanted[status] > count || sort !== order || stale[status]) &&
+					!controller.signal.aborted
+				)
 					void fetchList(status, false);
 				else loadingMore[status] = false;
 			}
@@ -313,6 +342,8 @@
 				id,
 				message: gone ? m.wish_error_support_gone() : m.wish_error_support()
 			};
+			// The +1 may have counted even though its answer was lost.
+			requestRefresh?.();
 		} finally {
 			supporting.delete(id);
 		}
@@ -404,7 +435,16 @@
 			{create}
 			onpublished={onPublished}
 			onsupport={toggleSupport}
+			{supportError}
 		/>
+		<section class="wish-how" aria-labelledby="wish-how-title">
+			<h2 id="wish-how-title">{m.wish_how_title()}</h2>
+			<ol>
+				<li>{m.wish_how_review()}</li>
+				<li>{m.wish_how_support()}</li>
+				<li>{m.wish_how_reply()}</li>
+			</ol>
+		</section>
 	</div>
 
 	<section class="wish-board" aria-labelledby="wish-board-title">
@@ -646,6 +686,43 @@
 		margin: -6px;
 		overflow-y: auto;
 		scrollbar-width: thin;
+	}
+	.wish-how {
+		margin-top: 1.5rem;
+		padding: 0 0.4rem;
+	}
+	.wish-how h2 {
+		margin: 0 0 0.6rem;
+		font-size: 1rem;
+		font-weight: 700;
+	}
+	.wish-how ol {
+		display: grid;
+		gap: 0.55rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		counter-reset: step;
+	}
+	.wish-how li {
+		display: grid;
+		grid-template-columns: 1.6rem minmax(0, 1fr);
+		gap: 0.6rem;
+		color: var(--ink-soft);
+		font-size: 0.93rem;
+		line-height: 1.6;
+		counter-increment: step;
+	}
+	.wish-how li::before {
+		content: counter(step);
+		display: grid;
+		place-items: center;
+		height: 1.6rem;
+		border-radius: 50%;
+		background: var(--wish-tint);
+		color: var(--wish-text);
+		font-size: 0.85rem;
+		font-weight: 750;
 	}
 	.wish-board,
 	.wish-panel {
@@ -927,9 +1004,10 @@
 		align-content: start;
 		gap: 0.8rem;
 		min-height: 11rem;
-		border: 2px solid var(--line);
+		border: 2px solid var(--line-strong);
 		border-radius: 1.1rem;
 		padding: 1.35rem;
+		box-shadow: 0.4rem 0.4rem 0 var(--wish-tint);
 		background: var(--surface);
 	}
 	.wish-skeleton-bar {
@@ -973,6 +1051,9 @@
 			position: static;
 			max-height: none;
 			overflow: visible;
+		}
+		.wish-how {
+			display: none;
 		}
 	}
 	@media (max-width: 620px) {

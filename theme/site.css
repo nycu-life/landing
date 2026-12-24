@@ -1143,17 +1143,6 @@ html:has(.prototype-story) {
 .prototype-home {
 	overflow-x: clip;
 }
-.join-next {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
-	margin-top: 0.6rem;
-	padding-bottom: 0.15rem;
-	color: var(--brand);
-	font-size: 0.95rem;
-	font-weight: 700;
-	border-bottom: 1.5px solid currentColor;
-}
 
 /* Reading pages: one switcher across news, dev log and comics. */
 .reading-tabs {
@@ -1407,40 +1396,59 @@ html:has(.prototype-story) {
 	background: var(--brand);
 	color: var(--surface);
 }
-/* Product dots: a 24px target around each mark, on a pill that stays legible over the
-   hand and phone artwork. */
-.ghost-theme .product-dots {
-	gap: 0;
+/* Product tabs: the four names, above the copy they switch, clear of the phone artwork. */
+.ghost-theme .product-copy-stack {
+	grid-template-rows: auto minmax(0, 1fr);
+	align-content: center;
+}
+.ghost-theme .product-copy-stack > .product-copy {
+	grid-area: 2 / 1;
+}
+.product-tabs {
+	grid-area: 1 / 1;
+	display: flex;
+	gap: 0.4rem;
+	margin-bottom: clamp(1rem, 4vh, 2.25rem);
+}
+.product-tabs button {
+	min-height: 2.5rem;
+	border: 1.5px solid var(--line-strong);
 	border-radius: 999px;
-	padding: 0.1rem 0.35rem;
-	background: color-mix(in srgb, var(--surface) 90%, transparent);
+	padding: 0 0.95rem;
+	background: var(--surface);
+	color: var(--ink-soft);
+	font: 650 0.9rem var(--font-sans);
+	white-space: nowrap;
+	cursor: pointer;
 }
-.ghost-theme .product-dots button,
-:root[data-theme='dark'] .ghost-theme .product-dots button {
-	display: grid;
-	place-items: center;
-	width: 1.5rem;
-	height: 1.5rem;
-	background: none;
+.product-tabs button:hover {
+	border-color: var(--brand);
+	color: var(--brand);
 }
-.ghost-theme .product-dots button::before {
-	content: '';
-	width: 0.55rem;
-	height: 0.55rem;
-	border-radius: 999px;
-	background: var(--muted);
-	transition: width 0.2s ease;
-}
-.ghost-theme .product-dots button.active,
-:root[data-theme='dark'] .ghost-theme .product-dots button.active {
-	width: 2rem;
-	background: none;
-}
-.ghost-theme .product-dots button.active::before {
-	width: 1.4rem;
+.product-tabs button.active {
+	border-color: var(--brand);
 	background: var(--brand);
+	color: var(--surface);
 }
-
+@media (max-width: 900px) {
+	.product-tabs {
+		gap: 0.3rem;
+		justify-content: safe center;
+		margin: 0 -1.125rem 0.35rem;
+		padding: 2px 1.125rem;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.product-tabs button {
+		flex: none;
+		min-height: 2.25rem;
+		padding: 0 0.48rem;
+		font-size: 0.76rem;
+	}
+}
+.ghost-theme:not(.story-enhanced) .product-copy-stack {
+	display: grid;
+}
 /* The next step of a page always wears the designer's sticker, as on the home page and
    the Wish Pool; plain pills and text links are secondary. */
 :root:root
@@ -1450,6 +1458,7 @@ html:has(.prototype-story) {
 		.collection-empty-link,
 		.status-primary,
 		.section-start,
+		.join-news,
 		.about-wish-link
 	) {
 	display: inline-flex;
@@ -1478,6 +1487,7 @@ html:has(.prototype-story) {
 		.collection-empty-link,
 		.status-primary,
 		.section-start,
+		.join-news,
 		.about-wish-link
 	):hover {
 	background-color: transparent;
@@ -1718,9 +1728,6 @@ img.native-post-cover {
 		margin-top: 0;
 		font-size: 1.9rem;
 	}
-	.story-enhanced .join-next {
-		margin-top: 0.25rem;
-	}
 	.story-enhanced .join-shell {
 		gap: 0.9rem;
 	}
@@ -1732,4 +1739,93 @@ img.native-post-cover {
 	.ghost-theme.story-enhanced .join-stamp strong {
 		font-size: 0.6rem;
 	}
+}
+
+/* Closed recruiting: what matters now is when it opens again. */
+.ghost-theme .join-head .join-closed {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem 0.75rem;
+	margin-top: 0.75rem;
+	color: var(--ink);
+	font-size: 1rem;
+	text-wrap: balance;
+}
+.join-status {
+	border: 1.5px solid #2a3a58;
+	border-radius: 999px;
+	padding: 0.2rem 0.85rem;
+	background: #fff;
+	color: #2a3a58;
+	font-size: 0.88rem;
+	font-weight: 700;
+	white-space: nowrap;
+}
+.ghost-theme .join-head .join-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0.25rem 1.25rem;
+	margin-top: 0.75rem;
+}
+.join-toggle {
+	min-height: 2.75rem;
+	border: 0;
+	border-bottom: 1.5px solid currentColor;
+	padding: 0;
+	background: none;
+	color: var(--brand);
+	font: 700 0.95rem var(--font-sans);
+	min-height: 0;
+	padding-bottom: 0.15rem;
+	cursor: pointer;
+}
+.roles-folded .join-card .join-stamp,
+.roles-folded .join-card-desc > p:nth-child(n + 2) {
+	display: none;
+}
+.ghost-theme .join-scene.roles-folded[data-recruiting='closed'] .join-card {
+	min-height: 0;
+	padding: 1.1rem 1.15rem 1rem;
+}
+.ghost-theme .join-scene.roles-folded[data-recruiting='closed'] .join-card h3 {
+	margin-right: 0;
+}
+@media (max-width: 767px) {
+	.ghost-theme .roles-folded .join-cards {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.9rem 0.7rem;
+		overflow: visible;
+	}
+	.roles-folded .join-card p.join-card-hook {
+		display: none;
+	}
+}
+
+/* 最新消息 and 開發日誌: a last row of two shares the width instead of leaving a hole. */
+@media (min-width: 1000px) {
+	.is-featured:not(.is-later-page) {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+	.is-featured:not(.is-later-page) > :not(:first-child) {
+		grid-column: span 2;
+	}
+	.is-featured:not(.is-later-page) > :nth-child(3n):last-child,
+	.is-featured:not(.is-later-page) > :nth-child(3n + 2):nth-last-child(2) {
+		grid-column: span 3;
+	}
+	.is-featured:not(.is-later-page) > :nth-child(3n):last-child .native-post-cover,
+	.is-featured:not(.is-later-page) > :nth-child(3n + 2):nth-last-child(2) .native-post-cover {
+		aspect-ratio: 21 / 9;
+	}
+}
+.ghost-theme p {
+	text-wrap: pretty;
+}
+.ghost-theme .story-count {
+	color: var(--ink-soft);
 }

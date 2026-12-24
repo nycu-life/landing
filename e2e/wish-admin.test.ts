@@ -185,8 +185,14 @@ test('admins mark wishes fulfilled, reopen them, and write or clear the team rep
 	await card.getByRole('button', { name: '標記為已實現' }).click();
 	await expect(page.getByText('已標記為已實現')).toBeVisible();
 	await expect(card.getByText('✓ 已實現')).toBeVisible();
+	// Reopening cannot restore the fulfilled date, so it asks first and offers no undo.
+	page.once('dialog', (dialog) => dialog.dismiss());
+	await card.getByRole('button', { name: '重新開啟' }).click();
+	await expect(card.getByText('✓ 已實現')).toBeVisible();
+	page.once('dialog', (dialog) => dialog.accept());
 	await card.getByRole('button', { name: '重新開啟' }).click();
 	await expect(page.getByText('願望已重新開啟。')).toBeVisible();
+	await expect(page.getByRole('button', { name: '復原' })).toHaveCount(0);
 
 	await card.getByRole('button', { name: '編輯回覆' }).click();
 	await card.getByRole('button', { name: '清除回覆' }).click();
@@ -370,4 +376,39 @@ test('an unsaved reply survives an expired session', async ({ page }) => {
 	await expect(page.getByRole('tab', { name: '公開中' })).toHaveAttribute('aria-selected', 'true');
 	await expect(page.getByRole('textbox', { name: '團隊回覆' })).toHaveValue('我們下週會公布時程。');
 	expect(await page.evaluate(() => sessionStorage.getItem('nycu-wish-reply-draft'))).toBeNull();
+});
+
+test('undo targets the original list when the admin switched tabs before the save finished', async ({
+	page
+}) => {
+	const patches: string[] = [];
+	let release: (() => void) | undefined;
+	const saved = new Promise<void>((resolve) => (release = resolve));
+	let state = 'pending';
+	await signIn(page);
+	await page.route('**/api/wishes/admin**', async (route) => {
+		const url = new URL(route.request().url());
+		if (route.request().method() === 'PATCH') {
+			patches.push(route.request().postData() ?? '');
+			if (patches.length === 1) await saved;
+			state = JSON.parse(patches.at(-1)!).visibility;
+			return route.fulfill({ json: { data: adminWishes[0] } });
+		}
+		const list = url.searchParams.get('visibility');
+		return route.fulfill({
+			json: {
+				data: list === state ? [adminWishes[0]] : list === 'published' ? [adminWishes[1]] : []
+			}
+		});
+	});
+	await page.goto('/wishpool/admin/');
+	await page.getByRole('button', { name: '核准公開' }).click();
+	await page.getByRole('tab', { name: '公開中' }).click();
+	const titles = page.locator('.admin-card h3');
+	await expect(titles).toHaveText([adminWishes[1].title]);
+	release?.();
+	await expect(titles).toHaveText([adminWishes[0].title]);
+	await page.getByRole('button', { name: '復原' }).click();
+	await expect(titles).toHaveText([adminWishes[1].title]);
+	expect(patches).toEqual(['{"visibility":"published"}', '{"visibility":"pending"}']);
 });

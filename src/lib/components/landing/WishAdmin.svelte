@@ -48,8 +48,18 @@
 	let error = $state('');
 	let notice = $state('');
 	/** The last change, kept until the next one so a mis-tap can be taken back. */
-	let undoable = $state<{ wish: AdminWish; index: number; update: AdminWishUpdate } | null>(null);
+	let undoable = $state<{
+		wish: AdminWish;
+		index: number;
+		listVersion: number;
+		update: AdminWishUpdate;
+	} | null>(null);
 	let requestVersion = 0;
+	/** The list asked for last; `visibility` and `statusFilter` describe the one loaded. */
+	let requested = $state<{ visibility: WishVisibility; status: WishStatus | 'all' }>({
+		visibility: 'pending',
+		status: 'all'
+	});
 
 	/* A reply being written when the session expires survives the sign-in round trip. It
 	   stays in this browser tab and is removed once restored. */
@@ -65,10 +75,9 @@
 			return false;
 		}
 	}
-	function takeDraft(): ReplyDraft | null {
+	function readDraft(): ReplyDraft | null {
 		try {
 			const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null') as ReplyDraft | null;
-			sessionStorage.removeItem(DRAFT_KEY);
 			return draft?.id &&
 				draft.text &&
 				['pending', 'published', 'hidden'].includes(draft.visibility)
@@ -76,6 +85,13 @@
 				: null;
 		} catch {
 			return null;
+		}
+	}
+	function dropDraft() {
+		try {
+			sessionStorage.removeItem(DRAFT_KEY);
+		} catch {
+			// Nothing was stored either.
 		}
 	}
 	function expireSession() {
@@ -154,9 +170,10 @@
 		error = message;
 	}
 
-	async function load(nextVisibility: WishVisibility, nextStatus = statusFilter) {
+	async function load(nextVisibility: WishVisibility, nextStatus = requested.status) {
 		if (!identity) return;
 		const version = ++requestVersion;
+		requested = { visibility: nextVisibility, status: nextStatus };
 		loading = true;
 		loadFailed = false;
 		error = '';
@@ -180,6 +197,8 @@
 			}
 			error = errorMessage(caught);
 			loadFailed = true;
+			// The old list is still on screen; the controls go back to describing it.
+			if (wishes.length) requested = { visibility, status: statusFilter };
 		} finally {
 			if (version === requestVersion) loading = false;
 		}
@@ -207,12 +226,14 @@
 		}
 		// Signed in: show the workspace right away; the list has its own loading state.
 		if (!identity) return;
-		const draft = takeDraft();
+		const draft = readDraft();
 		await load(draft?.visibility ?? 'pending');
 		if (draft && wishes.some((wish) => wish.id === draft.id)) {
 			editingId = draft.id;
 			replyDraft = draft.text;
 			notice = m.wish_admin_draft_kept();
+			// Only now is the text back on screen; a failed load keeps it for the next visit.
+			dropDraft();
 		}
 	}
 
@@ -221,6 +242,7 @@
 		loggingOut = true;
 		try {
 			await logoutAdmin();
+			dropDraft();
 			clearIdentity();
 		} catch {
 			clearIdentity(m.wish_admin_error_load());
@@ -229,30 +251,56 @@
 		}
 	}
 
+	/** Puts a changed wish into the list, or reloads when another list is on screen by now. */
+	async function showChange(listVersion: number, apply: () => void, message: string) {
+		if (listVersion === requestVersion && !loading) apply();
+		else {
+			const kept = undoable;
+			await load(requested.visibility, requested.status);
+			undoable = kept;
+		}
+		if (identity) notice = message;
+	}
+
 	/** Sends an admin PATCH and keeps the current list consistent with its filters. */
 	async function patchWish(wish: AdminWish, update: AdminWishUpdate, successNotice: () => string) {
 		if (!identity || updatingId) return false;
+		// The admin can switch lists while the request is out; everything below describes the
+		// list this change was made in.
+		const listVersion = requestVersion;
+		const from = visibility;
+		const filter = statusFilter;
+		const index = wishes.findIndex((item) => item.id === wish.id);
 		updatingId = wish.id;
 		error = '';
 		notice = '';
+		undoable = null;
 		try {
 			const updated = { ...wish, ...(await updateAdminWish(wish.id, update)) };
 			const leavesList =
 				update.visibility !== undefined ||
-				(statusFilter !== 'all' && (updated.status ?? 'open') !== statusFilter);
-			undoable = {
-				wish,
-				index: wishes.findIndex((item) => item.id === wish.id),
-				update: {
-					...(update.visibility !== undefined ? { visibility } : {}),
-					...(update.status !== undefined ? { status: wish.status ?? 'open' } : {}),
-					...(update.reply !== undefined ? { reply: wish.reply ?? '' } : {})
-				}
-			};
-			wishes = leavesList
-				? wishes.filter((item) => item.id !== wish.id)
-				: wishes.map((item) => (item.id === wish.id ? updated : item));
-			notice = successNotice();
+				(filter !== 'all' && (updated.status ?? 'open') !== filter);
+			// Reopening clears the fulfilled date for good, so it asks first instead of offering
+			// an undo that could not bring the date back.
+			if (update.status !== 'open')
+				undoable = {
+					wish,
+					index,
+					listVersion,
+					update: {
+						...(update.visibility !== undefined ? { visibility: from } : {}),
+						...(update.status !== undefined ? { status: wish.status ?? 'open' } : {}),
+						...(update.reply !== undefined ? { reply: wish.reply ?? '' } : {})
+					}
+				};
+			await showChange(
+				listVersion,
+				() =>
+					(wishes = leavesList
+						? wishes.filter((item) => item.id !== wish.id)
+						: wishes.map((item) => (item.id === wish.id ? updated : item))),
+				successNotice()
+			);
 			return true;
 		} catch (caught) {
 			if (caught instanceof WishAdminRequestError && caught.status === 401) {
@@ -268,15 +316,20 @@
 
 	async function undo() {
 		if (!undoable || updatingId) return;
-		const { wish, index, update } = undoable;
+		const { wish, index, listVersion, update } = undoable;
 		updatingId = wish.id;
 		error = '';
 		try {
-			await updateAdminWish(wish.id, update);
-			const rest = wishes.filter((item) => item.id !== wish.id);
-			wishes = [...rest.slice(0, index), wish, ...rest.slice(index)];
+			const restored = { ...wish, ...(await updateAdminWish(wish.id, update)) };
 			undoable = null;
-			notice = m.wish_admin_notice_undone();
+			await showChange(
+				listVersion,
+				() => {
+					const rest = wishes.filter((item) => item.id !== wish.id);
+					wishes = [...rest.slice(0, index), restored, ...rest.slice(index)];
+				},
+				m.wish_admin_notice_undone()
+			);
 		} catch (caught) {
 			if (caught instanceof WishAdminRequestError && caught.status === 401) expireSession();
 			else error = m.wish_admin_error_update();
@@ -291,7 +344,7 @@
 		const step = event.key === 'ArrowRight' ? 1 : -1;
 		const next =
 			wishVisibilities[
-				(wishVisibilities.indexOf(visibility) + step + wishVisibilities.length) %
+				(wishVisibilities.indexOf(requested.visibility) + step + wishVisibilities.length) %
 					wishVisibilities.length
 			];
 		document.getElementById(`admin-tab-${next}`)?.focus();
@@ -304,7 +357,8 @@
 		);
 	}
 
-	function updateStatus(wish: AdminWish, nextStatus: WishStatus) {
+	async function updateStatus(wish: AdminWish, nextStatus: WishStatus) {
+		if (nextStatus === 'open' && !window.confirm(m.wish_admin_reopen_confirm())) return false;
 		return patchWish(wish, { status: nextStatus }, () =>
 			nextStatus === 'fulfilled' ? m.wish_admin_notice_fulfilled() : m.wish_admin_notice_reopened()
 		);
@@ -370,7 +424,7 @@
 					class="toolbar-button"
 					type="button"
 					disabled={loading}
-					onclick={() => load(visibility)}>{m.wish_admin_refresh()}</button
+					onclick={() => load(requested.visibility)}>{m.wish_admin_refresh()}</button
 				>
 				<button
 					class="toolbar-button danger"
@@ -389,9 +443,9 @@
 						type="button"
 						role="tab"
 						id="admin-tab-{option}"
-						aria-selected={visibility === option}
-						tabindex={visibility === option ? 0 : -1}
-						class:active={visibility === option}
+						aria-selected={requested.visibility === option}
+						tabindex={requested.visibility === option ? 0 : -1}
+						class:active={requested.visibility === option}
 						onclick={() => load(option)}
 						onkeydown={onTabKeydown}
 					>
@@ -402,9 +456,9 @@
 			<label class="status-filter">
 				<span>{m.wish_admin_status_filter_label()}</span>
 				<select
-					value={statusFilter}
-					disabled={loading}
-					onchange={(event) => load(visibility, event.currentTarget.value as WishStatus | 'all')}
+					value={requested.status}
+					onchange={(event) =>
+						load(requested.visibility, event.currentTarget.value as WishStatus | 'all')}
 				>
 					{#each ['all', 'open', 'fulfilled'] as option (option)}
 						<option value={option}>{statusLabel(option as WishStatus | 'all')}</option>
@@ -427,7 +481,7 @@
 
 		<div class="list-heading">
 			<div>
-				<span>{visibilityLabel(visibility)}</span>
+				<span>{visibilityLabel(requested.visibility)}</span>
 				<strong
 					>{loading || (loadFailed && wishes.length === 0) ? '–' : filteredWishes.length}</strong
 				>
@@ -444,8 +498,10 @@
 			<div class="admin-state failed">
 				<span aria-hidden="true">!</span>
 				<strong role="alert">{error || m.wish_admin_error_load()}</strong>
-				<button class="action-button secondary" type="button" onclick={() => load(visibility)}
-					>{m.wish_admin_refresh()}</button
+				<button
+					class="action-button secondary"
+					type="button"
+					onclick={() => load(requested.visibility)}>{m.wish_admin_refresh()}</button
 				>
 			</div>
 		{:else if filteredWishes.length === 0}
