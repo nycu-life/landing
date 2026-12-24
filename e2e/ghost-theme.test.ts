@@ -11,8 +11,15 @@ test('Ghost serves readable home content without JavaScript', async ({ browser }
 	await expect(page.locator('.hero-copy')).toHaveClass(/sr-only/);
 	await expect(page.locator('.hero-actions')).toHaveCount(0);
 	await expect(page.locator('.product-copy')).toHaveCount(4);
-	for (const product of await page.locator('.product-copy').all())
+	// Visible is not enough: stacked in one place they would still count as visible.
+	let bottom = 0;
+	for (const product of await page.locator('.product-copy').all()) {
 		await expect(product).toBeVisible();
+		const box = (await product.boundingBox())!;
+		expect(box.y).toBeGreaterThanOrEqual(bottom);
+		bottom = box.y + box.height;
+	}
+	await expect(page.locator('.product-tabs')).toBeHidden();
 	await page.locator('#faq details').last().locator('summary').click();
 	await expect(page.locator('#faq details').last().locator('.faq-answer a')).toHaveAttribute(
 		'href',
@@ -334,4 +341,44 @@ test('the English machine speaks English', async ({ page, request }) => {
 	const svg = await (await request.get(art!)).text();
 	expect(svg).toContain('Endless notices');
 	expect(svg).toContain('Missing buses');
+});
+
+test('expanded openings stay reachable inside the pinned stage', async ({ page }) => {
+	test.setTimeout(60000);
+	for (const size of [
+		{ width: 375, height: 667 },
+		{ width: 768, height: 1024 },
+		{ width: 1280, height: 720 }
+	])
+		for (const prefix of ['', '/en']) {
+			const label = `${size.width}${prefix}`;
+			await page.setViewportSize(size);
+			await page.goto(`${prefix}/?motion=on#join`);
+			await expect(page.locator('.prototype-story')).toHaveAttribute('data-story-ready', 'true');
+			await page.locator('.join-toggle').click();
+			const reach = await page.locator('#join').evaluate((scene) => {
+				const stage = scene.closest('.story-stage')!.getBoundingClientRect();
+				const list = scene.querySelector('.join-cards')!;
+				const box = list.getBoundingClientRect();
+				const scrolls = /auto|scroll/.test(getComputedStyle(list).overflowY);
+				const head = scene.querySelector('.join-head')!.getBoundingClientRect();
+				const last = list.lastElementChild!.getBoundingClientRect();
+				return {
+					head: Math.round(head.top - stage.top),
+					bottom: Math.round(
+						stage.bottom - (scrolls ? box.bottom : Math.max(box.bottom, last.bottom))
+					)
+				};
+			});
+			expect.soft(reach.head, `${label}: heading`).toBeGreaterThanOrEqual(-1);
+			expect.soft(reach.bottom, `${label}: last card`).toBeGreaterThanOrEqual(-1);
+		}
+});
+
+test('an embed in first place keeps a normal column', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/news/');
+	const first = page.locator('.news-item').first();
+	await first.evaluate((item) => item.classList.add('news-item-social'));
+	expect((await first.boundingBox())!.width).toBeGreaterThan(300);
 });

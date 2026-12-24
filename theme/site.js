@@ -91,15 +91,12 @@ for (const cover of document.querySelectorAll('img.native-post-cover')) {
 		fallback.append(label);
 		cover.replaceWith(fallback);
 	};
-	// Some browsers report a size-less SVG as 0 wide although it loaded.
-	if (
-		cover.complete &&
-		cover.currentSrc &&
-		!cover.naturalWidth &&
-		!/\.svg$/i.test(cover.currentSrc)
-	)
-		replace();
-	else cover.addEventListener('error', replace, { once: true });
+	// Some browsers report a size-less SVG as 0 wide although it loaded, so ask again.
+	if (cover.complete && cover.currentSrc && !cover.naturalWidth) {
+		const probe = new Image();
+		probe.onerror = replace;
+		probe.src = cover.currentSrc;
+	} else cover.addEventListener('error', replace, { once: true });
 }
 
 const menuButton = document.querySelector('.menu-toggle');

@@ -232,11 +232,13 @@
 			refreshing[status] = true;
 			const count = wanted[status];
 			const order = sort;
+			let reverted = false;
 			try {
 				const result = await listWishes(status, controller.signal, count, order);
-				lists[status] = result.wishes;
+				// A search that ended meanwhile wants fewer pages than this answer carries.
+				lists[status] =
+					wanted[status] < count ? result.wishes.slice(0, wanted[status]) : result.wishes;
 				shownSort[status] = order;
-				if (order === sort) sortFailed = false;
 				totals[status] = result.total;
 				loaded[status] = true;
 				failed[status] = false;
@@ -250,20 +252,24 @@
 					moreFailed[status] = true;
 					wanted[status] = Math.max(wishPageSize, lists[status].length);
 				}
-				// A failed sort switch goes back to the order the board still shows.
-				if (loaded[status] && order === sort && order !== shownSort[status]) {
+				// A failed sort switch goes back to the order the board on screen still shows. The
+				// other tab is left alone and catches up when it is opened (selectTab).
+				if (
+					status === activeTab &&
+					loaded[status] &&
+					order === sort &&
+					order !== shownSort[status]
+				) {
 					sort = shownSort[status];
 					sortFailed = true;
-					// The other tab may already be in the order that was just given up.
-					for (const other of wishStatuses)
-						if (loaded[other] && shownSort[other] !== sort) void fetchList(other, false);
+					reverted = true;
 				}
 			} finally {
 				refreshing[status] = false;
 				showErrorFor[status] = false;
 				// "Load more" or a sort switch arrived while a request was in flight: fetch again.
 				if (
-					(wanted[status] > count || sort !== order || stale[status]) &&
+					(wanted[status] > count || (sort !== order && !reverted) || stale[status]) &&
 					!controller.signal.aborted
 				)
 					void fetchList(status, false);
@@ -342,8 +348,9 @@
 				id,
 				message: gone ? m.wish_error_support_gone() : m.wish_error_support()
 			};
-			// The +1 may have counted even though its answer was lost.
-			requestRefresh?.();
+			// The +1 may have counted even though its answer was lost. A wish that is gone keeps
+			// its card, and with it the explanation, until the next refresh.
+			if (!gone) requestRefresh?.();
 		} finally {
 			supporting.delete(id);
 		}
@@ -409,7 +416,9 @@
 	function selectTab(status: WishStatus) {
 		if (status === activeTab) return;
 		activeTab = status;
+		sortFailed = false;
 		resetFilters();
+		if (loaded[status] && shownSort[status] !== sort) void requestFetch?.(status, false);
 		if (!loaded[status]) {
 			failed[status] = false;
 			void requestFetch?.(status, true);
@@ -436,6 +445,7 @@
 			onpublished={onPublished}
 			onsupport={toggleSupport}
 			{supportError}
+			announceSupportError={!visibleWishes.some((wish) => wish.id === supportError.id)}
 		/>
 		<section class="wish-how" aria-labelledby="wish-how-title">
 			<h2 id="wish-how-title">{m.wish_how_title()}</h2>

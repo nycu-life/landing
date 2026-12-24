@@ -586,5 +586,6 @@
 	"wish_how_review": "The team checks it, then posts it anonymously",
 	"wish_how_support": "+1s show the team how many people need it",
 	"wish_how_reply": "The team replies, and it moves to Fulfilled when done",
-	"wish_admin_reopen_confirm": "Reopening clears the original fulfilled date; marking it again uses that day instead. Reopen this wish?"
+	"wish_admin_reopen_confirm": "Reopening clears the original fulfilled date; marking it again uses that day instead. Reopen this wish?",
+	"wish_admin_draft_orphan": "That wish is no longer in any list. Your draft: {text}"
 }

@@ -73,11 +73,7 @@
 		{/each}
 	</nav>
 	<div class="topbar-actions">
-		<a
-			class="download-link"
-			href="{base}/install/"
-			aria-label={m.nav_download()}
-			data-sveltekit-reload
+		<a class="download-link" href="{base}/install/" data-sveltekit-reload
 			><span class="download-long">{m.nav_download()}</span><span class="download-short"
 				>{m.nav_download_short()}</span
 			></a

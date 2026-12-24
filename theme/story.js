@@ -549,10 +549,6 @@ if (storyEl) {
 			activeProduct = lastProgress <= PRODUCT_ZONE.start ? 0 : products.length - 1;
 			snapToZoneCenter();
 		}
-		if (reducedMotion && inZone) {
-			const zoneShare = (progress - PRODUCT_ZONE.start) / (PRODUCT_ZONE.end - PRODUCT_ZONE.start);
-			activeProduct = Math.min(products.length - 1, Math.floor(zoneShare * products.length));
-		}
 		lastProgress = progress;
 		applyProgress(progress);
 	};

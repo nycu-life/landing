@@ -13,7 +13,8 @@
 		create,
 		onpublished,
 		onsupport,
-		supportError
+		supportError,
+		announceSupportError
 	}: {
 		/** Loaded open wishes, checked for near-duplicates while typing. */
 		openWishes: Wish[];
@@ -22,6 +23,8 @@
 		onsupport: (wish: Wish) => void;
 		/** The wish whose last +1 failed; its card may be filtered out of view. */
 		supportError: { id: string; message: string };
+		/** False while that card is on screen and announces the failure itself. */
+		announceSupportError: boolean;
 	} = $props();
 
 	const MIN_TITLE = 4;
@@ -180,7 +183,9 @@
 					{/each}
 				</ul>
 				{#if similar.some((wish) => wish.id === supportError.id)}
-					<p class="wish-similar-error">{supportError.message}</p>
+					<p class="wish-similar-error" role={announceSupportError ? 'alert' : undefined}>
+						{supportError.message}
+					</p>
 				{/if}
 			</div>
 		{/if}

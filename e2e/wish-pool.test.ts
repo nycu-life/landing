@@ -651,3 +651,32 @@ test('wishes can be sorted by support', async ({ page }) => {
 	);
 	expect(requests.at(-1)).toContain('sort=popular');
 });
+
+test('a failed sort switch stops asking and tells why the order went back', async ({ page }) => {
+	let online = true;
+	let requests = 0;
+	const list = (id: string) => [1, 2, 3].map((n) => ({ ...seedWishes[1], id: `${id}-${n}` }));
+	await page.route('**/api/wishes**', (route) => {
+		const url = new URL(route.request().url());
+		if (url.pathname === '/api/wishes/events')
+			return route.fulfill({ headers: { 'Content-Type': 'text/event-stream' }, body: ': ok\n\n' });
+		requests += 1;
+		const status = url.searchParams.get('status') ?? 'open';
+		// One list still answers the switch, then the API is gone.
+		if (!online && !(status === 'fulfilled' && requests <= 2)) return route.abort();
+		return route.fulfill({ json: { data: list(status), meta: { total: 3 } } });
+	});
+	await page.goto('/wishpool/');
+	await page.getByRole('tab', { name: '已實現' }).click();
+	await expect(page.locator('.wish-card')).toHaveCount(3);
+	await page.getByRole('tab', { name: '願望池' }).click();
+	online = false;
+	requests = 0;
+	const sort = page.getByRole('group', { name: '排序' });
+	await sort.getByRole('button', { name: '最多共鳴' }).click();
+	await expect(page.locator('.wish-sort-error')).toBeVisible();
+	await expect(sort.getByRole('button', { name: '最新' })).toHaveAttribute('aria-pressed', 'true');
+	await page.waitForTimeout(700);
+	expect(requests).toBeLessThanOrEqual(4);
+	await expect(page.locator('.wish-sort-error')).toBeVisible();
+});

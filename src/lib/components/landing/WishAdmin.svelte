@@ -87,6 +87,18 @@
 			return null;
 		}
 	}
+	let waitingDraft: ReplyDraft | null = null;
+	/** Reopens the kept reply as soon as a loaded list contains its wish. */
+	function restoreDraft() {
+		const draft = waitingDraft;
+		if (!draft || !wishes.some((wish) => wish.id === draft.id)) return;
+		waitingDraft = null;
+		editingId = draft.id;
+		replyDraft = draft.text;
+		notice = m.wish_admin_draft_kept();
+		// Only now is the text back on screen; until then a failed load keeps it.
+		dropDraft();
+	}
 	function dropDraft() {
 		try {
 			sessionStorage.removeItem(DRAFT_KEY);
@@ -189,6 +201,7 @@
 			editingId = '';
 			wishes = items;
 			query = '';
+			restoreDraft();
 		} catch (caught) {
 			if (version !== requestVersion) return;
 			if (caught instanceof WishAdminRequestError && caught.status === 401) {
@@ -227,14 +240,21 @@
 		// Signed in: show the workspace right away; the list has its own loading state.
 		if (!identity) return;
 		const draft = readDraft();
-		await load(draft?.visibility ?? 'pending');
-		if (draft && wishes.some((wish) => wish.id === draft.id)) {
-			editingId = draft.id;
-			replyDraft = draft.text;
-			notice = m.wish_admin_draft_kept();
-			// Only now is the text back on screen; a failed load keeps it for the next visit.
-			dropDraft();
+		waitingDraft = draft;
+		if (!draft) return load('pending');
+		// Another admin may have moved the wish since: look in its old list first, then the rest.
+		for (const list of [
+			draft.visibility,
+			...wishVisibilities.filter((option) => option !== draft.visibility)
+		]) {
+			await load(list);
+			// Restored, signed out again, or a failure that Refresh can repeat.
+			if (!waitingDraft || !identity || loadFailed) return;
 		}
+		waitingDraft = null;
+		dropDraft();
+		await load('pending');
+		if (identity) notice = m.wish_admin_draft_orphan({ text: draft.text });
 	}
 
 	async function disconnect() {

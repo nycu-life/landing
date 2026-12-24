@@ -1446,8 +1446,13 @@ html:has(.prototype-story) {
 		font-size: 0.76rem;
 	}
 }
-.ghost-theme:not(.story-enhanced) .product-copy-stack {
+/* Only the script can switch products. Without it all four are listed one after another
+   and the tabs stay out of the way. */
+.ghost-theme:not(.story-enhanced) .prototype-story[data-reduced-motion='true'] .product-copy-stack {
 	display: grid;
+}
+.prototype-story:not([data-reduced-motion]) .product-tabs {
+	display: none;
 }
 /* The next step of a page always wears the designer's sticker, as on the home page and
    the Wish Pool; plain pills and text links are secondary. */
@@ -1811,15 +1816,17 @@ img.native-post-cover {
 	.is-featured:not(.is-later-page) {
 		grid-template-columns: repeat(6, minmax(0, 1fr));
 	}
-	.is-featured:not(.is-later-page) > :not(:first-child) {
+	.is-featured:not(.is-later-page) > :is(:not(:first-child), .news-item-social) {
 		grid-column: span 2;
 	}
-	.is-featured:not(.is-later-page) > :nth-child(3n):last-child,
-	.is-featured:not(.is-later-page) > :nth-child(3n + 2):nth-last-child(2) {
+	/* These count from a lead post that fills the first row; an embed in first place does not. */
+	.is-featured:not(.is-later-page, :has(> .news-item-social:first-child))
+		> :is(:nth-child(3n):last-child, :nth-child(3n + 2):nth-last-child(2)) {
 		grid-column: span 3;
 	}
-	.is-featured:not(.is-later-page) > :nth-child(3n):last-child .native-post-cover,
-	.is-featured:not(.is-later-page) > :nth-child(3n + 2):nth-last-child(2) .native-post-cover {
+	.is-featured:not(.is-later-page, :has(> .news-item-social:first-child))
+		> :is(:nth-child(3n):last-child, :nth-child(3n + 2):nth-last-child(2))
+		.native-post-cover {
 		aspect-ratio: 21 / 9;
 	}
 }
@@ -1828,4 +1835,28 @@ img.native-post-cover {
 }
 .ghost-theme .story-count {
 	color: var(--ink-soft);
+}
+
+/* Opened role details can be taller than the pinned stage: the heading stays and the
+   cards scroll in the room that is left. */
+.story-enhanced .join-scene[data-recruiting='closed']:not(.roles-folded) .join-shell {
+	box-sizing: border-box;
+	height: 100%;
+	min-height: 0;
+	padding-block: 1.25rem 0.75rem;
+	grid-template-rows: auto minmax(0, 1fr);
+	align-content: stretch;
+	place-items: start center;
+	gap: 0.75rem;
+}
+.story-enhanced .join-scene[data-recruiting='closed']:not(.roles-folded) .join-cards {
+	max-height: 100%;
+	overflow-y: auto;
+	padding-block: 0.75rem;
+	scrollbar-width: thin;
+}
+@media (min-width: 768px) {
+	.story-enhanced .join-scene[data-recruiting='closed']:not(.roles-folded) .join-cards {
+		padding-inline: 0.75rem;
+	}
 }
