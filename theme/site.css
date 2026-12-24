@@ -1095,47 +1095,7 @@ html:has(.prototype-story) {
 	letter-spacing: 0.04em;
 }
 
-/* The scroll cue under the machine: the editable hero line plus the cue itself. */
 .ghost-theme .scroll-hint {
-	display: grid;
-	justify-items: center;
-	gap: 0.35rem;
-	width: max-content;
-	max-width: calc(100% - 2.5rem);
-	color: var(--ink-soft);
-	font-size: 0.9rem;
-	letter-spacing: 0;
-	text-align: center;
-	text-wrap: balance;
-	animation: none;
-}
-.ghost-theme .scroll-hint strong {
-	color: var(--ink);
-	font-size: clamp(1.1rem, 1.7vw, 1.4rem);
-	font-weight: 700;
-	text-wrap: balance;
-}
-@media (min-width: 901px) {
-	.story-enhanced .scroll-hint {
-		bottom: calc(clamp(1.25rem, 3vh, 2.25rem) + var(--hint-out) * 8vh);
-	}
-}
-@media (max-width: 900px) {
-	.story-enhanced .scroll-hint {
-		bottom: calc(clamp(1.5rem, 6svh, 4rem) + var(--hint-out) * 8vh);
-	}
-}
-.ghost-theme .hero-scene {
-	grid-template-columns: minmax(0, 1fr);
-}
-.ghost-theme:not(.story-enhanced) .scroll-hint {
-	position: static;
-	width: auto;
-	margin: 1.75rem auto 0;
-	transform: none;
-	opacity: 1;
-}
-.ghost-theme:not(.story-enhanced) .scroll-cue {
 	display: none;
 }
 /* Rings and the hand bleed past the phone on purpose; without the pinned stage they
@@ -1509,10 +1469,6 @@ html:has(.prototype-story) {
 .ghost-theme .eyebrow {
 	color: var(--brand);
 }
-.scroll-cue {
-	font-size: 0.85rem;
-}
-
 /* Screenshots keep their place and a quiet surface until they arrive. */
 .product-entry-shot img {
 	aspect-ratio: 9 / 19.5;

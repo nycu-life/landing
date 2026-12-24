@@ -299,20 +299,26 @@ test('the menu marks only the home chapter on screen', async ({ page }) => {
 	await expect(current).toHaveText('最新消息');
 });
 
-test('the opening line and sticker buttons stay legible on phones in both appearances', async ({
-	page
-}) => {
-	await page.setViewportSize({ width: 390, height: 844 });
-	await page.emulateMedia({ reducedMotion: 'reduce' });
-	for (const path of ['/', '/en/']) {
-		await page.goto(path);
-		// The story clips sideways overflow, so page width alone cannot reveal a cut line.
-		for (const part of await page.locator('.scroll-hint > :visible, .gacha-machine').all()) {
-			const box = (await part.boundingBox())!;
-			expect.soft(box.x, path).toBeGreaterThanOrEqual(0);
-			expect.soft(box.x + box.width, path).toBeLessThanOrEqual(390);
+test('the opening is artwork only, whole on phones and laptops', async ({ page }) => {
+	for (const size of [
+		{ width: 390, height: 844 },
+		{ width: 1440, height: 900 }
+	])
+		for (const path of ['/', '/en/', '/?motion=on', '/en/?motion=on']) {
+			const label = `${path} ${size.width}`;
+			await page.setViewportSize(size);
+			await page.emulateMedia({ reducedMotion: 'reduce' });
+			await page.goto(path);
+			await expect(page.locator('.scroll-hint')).toBeHidden();
+			await expect(page.locator('.hero-copy')).toHaveClass(/sr-only/);
+			// The story clips sideways overflow, so page width alone cannot reveal a cut machine.
+			const box = (await page.locator('.gacha-machine').boundingBox())!;
+			expect.soft(box.x, label).toBeGreaterThanOrEqual(0);
+			expect.soft(box.x + box.width, label).toBeLessThanOrEqual(size.width);
 		}
-	}
+});
+
+test('sticker buttons stay legible in both appearances', async ({ page }) => {
 	for (const theme of ['light', 'dark']) {
 		await page.addInitScript((value) => localStorage.setItem('nycu-life-theme', value), theme);
 		await page.goto('/products/');

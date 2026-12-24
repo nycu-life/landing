@@ -659,8 +659,8 @@
 		--wish-outline: #000033;
 		--wish-shadow: #ccccff;
 		--wish-tape: rgba(196, 203, 255, 0.68);
-		--wish-tape-line: rgba(51, 102, 255, 0.28);
-		--wish-line: #3366ff;
+		--wish-tape-line: rgba(36, 98, 255, 0.28);
+		--wish-line: #2462ff;
 		--wish-field-line: #6b7a9c;
 		--wish-fill: var(--brand);
 		--wish-on-fill: #fff;

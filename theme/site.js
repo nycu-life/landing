@@ -57,7 +57,7 @@ if (!english && window.Intl?.Segmenter) {
 		node.replaceWith(pieces);
 	};
 	for (const heading of document.querySelectorAll(
-		'.article-title, .native-post-copy h2, .page-title, .section-title, .join-card-hook, .faq-question-text, .wish-invite h2, .scroll-hint span'
+		'.article-title, .native-post-copy h2, .page-title, .section-title, .join-card-hook, .faq-question-text, .wish-invite h2'
 	)) {
 		for (const node of [...heading.childNodes]) if (node.nodeType === Node.TEXT_NODE) phrase(node);
 		heading.classList.add('phrased');

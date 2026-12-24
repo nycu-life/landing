@@ -137,7 +137,7 @@
 	"story_join_role_sre_en": "Platform & SRE",
 	"story_join_role_sre_hook": "Keep the systems up — the team's strongest backstop!",
 	"story_join_role_sre_desc": "Own K8s infrastructure, GitOps/CI/CD automation, SRE observability and security; when course selection or big events spike traffic, keep the experience smooth for the whole campus!",
-	"story_scroll_cue": "Scroll",
+	"story_scroll_cue": "SCROLL TO EXPLORE",
 
 	"menu_label": "Menu",
 	"menu_eyebrow_right": "NYCU campus life",
@@ -576,7 +576,6 @@
 	"wish_admin_notice_undone": "The last change was undone.",
 	"wish_admin_draft_kept": "Your unsaved reply from before the session expired is still here.",
 	"wish_admin_draft_note": "Your unsaved reply is kept and comes back after you sign in.",
-	"story_hero_what": "The campus app by NYCU students: buses, courses, events and maps",
 	"nav_download_short": "Get app",
 	"story_products_tabs": "Choose a product",
 	"story_join_show": "See what each role does",

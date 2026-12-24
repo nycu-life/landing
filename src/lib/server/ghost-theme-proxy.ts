@@ -158,8 +158,8 @@ function unavailablePage(pathname: string, retryHref: string): string {
 <title>${copy.title}｜NYCU LIFE</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('nycu-life-theme')==='dark'?'dark':'light'}catch{}</script>
 <style>
-:root{--base:#f4f6fb;--surface:#fff;--ink:#17212e;--ink-soft:#5d6b7a;--brand:#33f;--line:rgba(51,51,255,.3);color-scheme:light}
-:root[data-theme=dark]{--base:#0b1220;--surface:#131f33;--ink:#edf4ff;--ink-soft:#b5c3d6;--brand:#93a5ff;--line:rgba(147,165,255,.35);color-scheme:dark}
+:root{--base:#f4f6fb;--surface:#fff;--ink:#17212e;--ink-soft:#5d6b7a;--brand:#0045f2;--line:rgba(0,69,242,.3);color-scheme:light}
+:root[data-theme=dark]{--base:#0b1220;--surface:#131f33;--ink:#edf4ff;--ink-soft:#b5c3d6;--brand:#79a4ff;--line:rgba(121,164,255,.35);color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:var(--base);color:var(--ink);font-family:Roboto,'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr auto}
 header{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:4.75rem;padding:.8rem max(clamp(1.25rem,4vw,2.5rem),calc((100% - 75rem)/2));background:var(--surface);border-bottom:1px solid rgba(127,140,160,.2)}

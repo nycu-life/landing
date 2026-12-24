@@ -19,7 +19,9 @@ Mean of the 12 category scores:
 
 **Stopping.** Rounds 2–4 stayed within 0.17, about the movement of the unchanged reference
 set (8.25–8.42), so they are not a measurable climb and design iteration stopped. The
-commits after `aacc53a` only fix defects from round 4 and from code review; they have not
-been scored.
+commits after `aacc53a` fix defects from round 4 and from code review, and apply two owner
+decisions of 25 December: the brand blue stays `#0045f2`, and the home opening stays
+artwork only as in #143. Rounds 2–4 were scored with `#3333ff` and a line of copy under the
+machine, so no score describes the final build.
 
 Fixture accounts, wishes and posts are invented. The team film is masked in the images here.
