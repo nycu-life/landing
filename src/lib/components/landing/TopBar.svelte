@@ -276,7 +276,10 @@
 	.download-link:hover {
 		background: var(--brand-soft);
 	}
+	/* The bar stays visible above the open menu, so the menu only carries the download where
+	   the bar has no room for it (below 375px). */
 	.menu-download {
+		display: none;
 		min-height: 3.1rem;
 		background: var(--brand);
 		color: var(--surface);
@@ -484,6 +487,9 @@
 	@media (max-width: 374px) {
 		.download-link {
 			display: none;
+		}
+		.menu-download {
+			display: inline-flex;
 		}
 		.topbar {
 			gap: 0.35rem;

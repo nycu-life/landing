@@ -420,6 +420,9 @@ if (storyEl) {
 		const chapter = chapters.find((entry) => entry.id === id);
 		if (!chapter) return;
 		measure();
+		// A chapter that scrolls inside itself opens at its beginning, not where it was left.
+		for (const scroller of document.querySelectorAll(`#${id} :is(.join-shell, .faq-list)`))
+			scroller.scrollTop = 0;
 		if (reducedMotion) {
 			document.getElementById(id)?.scrollIntoView();
 			return;

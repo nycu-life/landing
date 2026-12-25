@@ -24,4 +24,9 @@ decisions of 25 December: the brand blue stays `#0045f2`, and the home opening s
 artwork only as in #143. Rounds 2–4 were scored with `#3333ff` and a line of copy under the
 machine, so no score describes the final build.
 
+A later independent check of the animated home story found two scrolling defects that the
+still captures could not show: the openings chapter was cut on short phones, and a wheel or
+swipe on the FAQ notebook never reached the page. Both are fixed; `images/faq-scroll*` and
+`images/join-short-*` show them with motion on, after the same real gestures.
+
 Fixture accounts, wishes and posts are invented. The team film is masked in the images here.

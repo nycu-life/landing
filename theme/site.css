@@ -187,10 +187,12 @@ html:has(.prototype-story) {
 .faq-item[open] summary .faq-icon::after {
 	transform: translate(-50%, -50%) rotate(0deg);
 }
+/* The notebook covers most of the chapter, so a scroll that starts on it has to reach the
+   page: containing it traps the wheel and the thumb even when nothing overflows. */
 .ghost-theme .faq-list {
 	overflow-y: auto;
 	overflow-x: hidden;
-	overscroll-behavior-y: contain;
+	overscroll-behavior-y: auto;
 }
 .faq-answer a {
 	text-decoration: underline;
@@ -1815,5 +1817,28 @@ img.native-post-cover {
 @media (min-width: 768px) {
 	.story-enhanced .join-scene:not(.roles-folded) .join-cards {
 		padding-inline: 0.75rem;
+	}
+}
+/* Phones: the whole chapter scrolls instead, folded or open. It stays centred while it fits;
+   when it does not, it starts at the heading and scrolls to the last card before the page
+   moves on. The bottom padding clears a stage that is taller than a very short screen. */
+@media (max-width: 767px) {
+	.story-enhanced .join-scene .join-shell,
+	.story-enhanced .join-scene:not(.roles-folded) .join-shell {
+		box-sizing: border-box;
+		width: 100%;
+		height: 100%;
+		padding: 1.25rem var(--stage-gutter)
+			calc(1.25rem + max(0px, var(--stage-height) - (100dvh - 4.75rem)));
+		/* The card strip scrolls sideways, so `auto` could shrink its row below the cards. */
+		grid-template-rows: auto max-content;
+		align-content: safe center;
+		place-items: center;
+		overflow: hidden auto;
+		scrollbar-width: none;
+	}
+	.story-enhanced .join-scene:not(.roles-folded) .join-cards {
+		max-height: none;
+		overflow-y: hidden;
 	}
 }

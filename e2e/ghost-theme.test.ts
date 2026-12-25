@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 test.skip(!process.env.GHOST_THEME_TEST_URL, 'Requires the disposable native Ghost fixture.');
 
@@ -350,10 +350,9 @@ test('the English machine speaks English', async ({ page, request }) => {
 	expect(svg).toContain('Missing buses');
 });
 
-test('expanded openings stay reachable inside the pinned stage', async ({ page }) => {
+test('expanded openings stay inside the pinned stage on wide screens', async ({ page }) => {
 	test.setTimeout(60000);
 	for (const size of [
-		{ width: 375, height: 667 },
 		{ width: 768, height: 1024 },
 		{ width: 1280, height: 720 }
 	])
@@ -385,6 +384,135 @@ test('expanded openings stay reachable inside the pinned stage', async ({ page }
 			expect.soft(reach.head, `${label}: heading`).toBeGreaterThanOrEqual(-1);
 			expect.soft(reach.bottom, `${label}: last card`).toBeGreaterThanOrEqual(-1);
 		}
+});
+
+// Real gestures: `scrollTo` would skip the hand-over between a chapter and the page.
+const swiper = async (page: Page) => {
+	const client = await page.context().newCDPSession(page);
+	const { width, height } = page.viewportSize()!;
+	return async (distance: number) => {
+		await client.send('Input.synthesizeScrollGesture', {
+			x: width / 2,
+			y: height * 0.6,
+			yDistance: -distance,
+			speed: 1200,
+			gestureSourceType: 'touch'
+		});
+		await page.waitForTimeout(150);
+	};
+};
+const footerInView = (page: Page) =>
+	page
+		.locator('#prototype-footer')
+		.evaluate((footer) => footer.getBoundingClientRect().top < innerHeight);
+
+for (const size of [
+	{ width: 375, height: 553 },
+	{ width: 360, height: 640 },
+	{ width: 390, height: 664 }
+])
+	for (const prefix of ['', '/en'])
+		test(`openings are complete on a ${size.width}×${size.height} phone${prefix}`, async ({
+			browser
+		}) => {
+			test.setTimeout(60000);
+			const context = await browser.newContext({ viewport: size, isMobile: true, hasTouch: true });
+			const page = await context.newPage();
+			for (const opened of [false, true]) {
+				await page.goto('about:blank');
+				await page.goto(`${process.env.GHOST_THEME_TEST_URL}${prefix}/?motion=on#join`);
+				await expect(page.locator('.prototype-story')).toHaveAttribute('data-story-ready', 'true');
+				if (opened) await page.locator('.join-toggle').click();
+				const label = opened ? 'open' : 'folded';
+				const bar = (await page.locator('.topbar').boundingBox())!.height;
+				const eyebrow = (await page.locator('#join .eyebrow').boundingBox())!;
+				expect.soft(eyebrow.y, `${label}: starts below the header`).toBeGreaterThanOrEqual(bar);
+				const head = (await page.locator('#join .join-head').boundingBox())!;
+				const cards = (await page.locator('#join .join-cards').boundingBox())!;
+				expect
+					.soft(cards.y, `${label}: cards start below the heading`)
+					.toBeGreaterThanOrEqual(head.y + head.height);
+
+				const swipe = await swiper(page);
+				let lastSeen = false;
+				let reachedFooter = false;
+				for (let i = 0; i < 25 && !reachedFooter; i += 1) {
+					lastSeen ||= await page
+						.locator('#join .join-card')
+						.last()
+						.evaluate((card) => card.getBoundingClientRect().bottom <= innerHeight + 1);
+					await swipe(110);
+					reachedFooter = await footerInView(page);
+				}
+				expect.soft(lastSeen, `${label}: last card comes fully into view`).toBe(true);
+				expect.soft(reachedFooter, `${label}: scrolling goes on to the footer`).toBe(true);
+
+				// Coming back through the menu starts at the heading again.
+				await page.locator('.menu-toggle').click();
+				await page.locator('#topbar-menu .nav a[href$="#join"]').first().click();
+				await expect(page.locator('.prototype-story')).toHaveAttribute(
+					'data-story-step-name',
+					'join'
+				);
+				const again = (await page.locator('#join .eyebrow').boundingBox())!;
+				expect
+					.soft(again.y, `${label}: menu link starts below the header`)
+					.toBeGreaterThanOrEqual(bar);
+			}
+			await context.close();
+		});
+
+test('the FAQ hands the wheel and the thumb on to the page', async ({ browser }) => {
+	test.setTimeout(60000);
+	const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+	await desktop.goto(`${process.env.GHOST_THEME_TEST_URL}/?motion=on#faq`);
+	const story = desktop.locator('.prototype-story');
+	await expect(story).toHaveAttribute('data-story-ready', 'true');
+	await desktop.mouse.move(720, 450);
+	for (let i = 0; i < 45 && !(await footerInView(desktop)); i += 1) {
+		await desktop.mouse.wheel(0, 120);
+		await desktop.waitForTimeout(40);
+	}
+	expect(await footerInView(desktop), 'wheel over the notebook').toBe(true);
+	await desktop.close();
+
+	const context = await browser.newContext({
+		viewport: { width: 360, height: 640 },
+		isMobile: true,
+		hasTouch: true
+	});
+	const phone = await context.newPage();
+	await phone.goto(`${process.env.GHOST_THEME_TEST_URL}/en/?motion=on#faq`);
+	await expect(phone.locator('.prototype-story')).toHaveAttribute('data-story-ready', 'true');
+	const swipe = await swiper(phone);
+	let lastSeen = false;
+	for (let i = 0; i < 25 && !(await footerInView(phone)); i += 1) {
+		// The pad is longer than this screen: its own scroll comes first, then the page's.
+		lastSeen ||= await phone
+			.locator('.faq-item summary')
+			.last()
+			.evaluate((question) => question.getBoundingClientRect().bottom <= innerHeight + 1);
+		await swipe(220);
+	}
+	expect(lastSeen, 'last question comes into view').toBe(true);
+	expect(await footerInView(phone), 'swipe on the pad').toBe(true);
+	await context.close();
+});
+
+test('phones offer the download once: in the bar, or in the menu where the bar is full', async ({
+	page
+}) => {
+	for (const [width, inBar] of [
+		[390, true],
+		[375, true],
+		[360, false]
+	] as const) {
+		await page.setViewportSize({ width, height: 664 });
+		await page.goto('/');
+		await page.locator('.menu-toggle').click();
+		await expect(page.locator('.download-link')).toBeVisible({ visible: inBar });
+		await expect(page.locator('.menu-download')).toBeVisible({ visible: !inBar });
+	}
 });
 
 test('an embed in first place keeps a normal column', async ({ page }) => {
