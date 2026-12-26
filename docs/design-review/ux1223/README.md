@@ -29,4 +29,10 @@ still captures could not show: the openings chapter was cut on short phones, and
 swipe on the FAQ notebook never reached the page. Both are fixed; `images/faq-scroll*` and
 `images/join-short-*` show them with motion on, after the same real gestures.
 
+Two owner decisions of 27 December came out of the review of that build. The product
+selector above the home products is gone; the original dots under the phone, the arrows, a
+swipe or a scroll still reach all four. The FAQ stays on the designer's notebook, enlarged
+at every size, instead of the paper pad drawn in CSS for phones. The raw reviews describe
+the earlier selector and pad.
+
 Fixture accounts, wishes and posts are invented. The team film is masked in the images here.

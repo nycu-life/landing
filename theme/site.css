@@ -1358,62 +1358,43 @@ html:has(.prototype-story) {
 	background: var(--brand);
 	color: var(--surface);
 }
-/* Product tabs: the four names, above the copy they switch, clear of the phone artwork. */
-.ghost-theme .product-copy-stack {
-	grid-template-rows: auto minmax(0, 1fr);
-	align-content: center;
+/* Product dots: the original marks, each with a 24px target around it. */
+.ghost-theme .product-dots {
+	gap: 0;
 }
-.ghost-theme .product-copy-stack > .product-copy {
-	grid-area: 2 / 1;
+.ghost-theme .product-dots button,
+:root[data-theme='dark'] .ghost-theme .product-dots button {
+	display: grid;
+	place-items: center;
+	width: 1.5rem;
+	height: 1.5rem;
+	background: none;
 }
-.product-tabs {
-	grid-area: 1 / 1;
-	display: flex;
-	gap: 0.4rem;
-	margin-bottom: clamp(1rem, 4vh, 2.25rem);
-}
-.product-tabs button {
-	min-height: 2.5rem;
-	border: 1.5px solid var(--line-strong);
+.ghost-theme .product-dots button::before {
+	content: '';
+	width: 0.5rem;
+	height: 0.5rem;
 	border-radius: 999px;
-	padding: 0 0.95rem;
-	background: var(--surface);
-	color: var(--ink-soft);
-	font: 650 0.9rem var(--font-sans);
-	white-space: nowrap;
-	cursor: pointer;
+	background: #d1d5db;
+	transition: width 0.2s ease;
 }
-.product-tabs button:hover {
-	border-color: var(--brand);
-	color: var(--brand);
+:root[data-theme='dark'] .ghost-theme .product-dots button::before {
+	background: #53657f;
 }
-.product-tabs button.active {
-	border-color: var(--brand);
+.ghost-theme .product-dots button.active {
+	width: 2rem;
+}
+.ghost-theme .product-dots button.active::before,
+:root[data-theme='dark'] .ghost-theme .product-dots button.active::before {
+	width: 1.4rem;
 	background: var(--brand);
-	color: var(--surface);
-}
-@media (max-width: 900px) {
-	.product-tabs {
-		gap: 0.3rem;
-		justify-content: safe center;
-		margin: 0 -1.125rem 0.35rem;
-		padding: 2px 1.125rem;
-		overflow-x: auto;
-		scrollbar-width: none;
-	}
-	.product-tabs button {
-		flex: none;
-		min-height: 2.25rem;
-		padding: 0 0.48rem;
-		font-size: 0.76rem;
-	}
 }
 /* Only the script can switch products. Without it all four are listed one after another
-   and the tabs stay out of the way. */
+   and the controls stay out of the way. */
 .ghost-theme:not(.story-enhanced) .prototype-story[data-reduced-motion='true'] .product-copy-stack {
 	display: grid;
 }
-.prototype-story:not([data-reduced-motion]) :is(.product-tabs, .arrow) {
+.prototype-story:not([data-reduced-motion]) :is(.product-dots, .arrow) {
 	display: none;
 }
 /* The next step of a page always wears the designer's sticker, as on the home page and
@@ -1513,80 +1494,59 @@ html:has(.prototype-story) {
 	}
 }
 
-/* FAQ on phones and tablets: a paper pad that grows with its answers. In the pinned
-   story it stops at the stage and scrolls, with a fade that shows there is more. */
+/* FAQ: the designer's notebook, scaled up. Longer answers scroll on its sheet. */
 @media (min-width: 901px) {
 	.ghost-theme .notebook {
-		width: min(62vw, 52rem, calc((100dvh - 8.5rem) * 1.27));
+		--pad: min(62vw, 52rem, calc((100dvh - 8.5rem) * 1.27));
+		width: var(--pad);
+	}
+	/* Type follows the size of the sheet, so all five questions fit on it. */
+	.ghost-theme .faq-list {
+		top: 14%;
 	}
 	.ghost-theme .faq-item .faq-answer p {
-		font-size: 1rem;
-		line-height: 1.7;
+		font-size: clamp(0.9rem, calc(var(--pad) * 0.0192), 1rem);
+		line-height: 1.6;
 	}
 	.ghost-theme .faq-item summary {
-		min-height: 3.1rem;
-		font-size: 1.12rem;
+		min-height: clamp(2.75rem, calc(var(--pad) * 0.0596), 3.1rem);
+		font-size: clamp(1rem, calc(var(--pad) * 0.0215), 1.12rem);
 	}
 }
 @media (max-width: 900px) {
-	.ghost-theme .notebook {
-		--ring: 1.5rem;
-		width: min(calc(100% - 1rem), 36rem);
-		height: auto;
-		padding-top: 1.35rem;
-		overflow: visible;
-	}
+	/* The site-wide `img { max-width: 100% }` shrank the turned artwork to 79% of its box. */
 	.ghost-theme .notebook-art {
-		display: none;
+		max-width: none;
 	}
-	.ghost-theme .notebook::before {
-		content: '';
-		position: absolute;
-		z-index: 2;
-		top: 0.2rem;
-		left: 1rem;
-		right: 1rem;
-		height: 2.4rem;
-		background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 38'%3E%3Cg fill='none' stroke='%234b628f' stroke-width='2'%3E%3Cellipse cx='12' cy='17' rx='6' ry='15' fill='none'/%3E%3Ccircle cx='15' cy='31' r='2.5' fill='%234b628f'/%3E%3C/g%3E%3C/svg%3E")
-			0 0 / var(--ring) 100% round;
-		pointer-events: none;
-	}
+	/* The text sits on the front sheet: its edges in the turned artwork. */
 	.ghost-theme .faq-list {
-		position: relative;
-		inset: auto;
-		padding: 2.4rem 1.35rem 1.1rem;
-		border: 2px solid #4b628f;
-		border-radius: 0.6rem;
-		background:
-			linear-gradient(#4b628f12 1px, transparent 1px) 0 0 / 1.5rem 1.5rem,
-			linear-gradient(90deg, #4b628f12 1px, transparent 1px) 0 0 / 1.5rem 1.5rem,
-			#fff;
-		box-shadow:
-			6px 6px 0 -2px #f1f1f3,
-			6px 6px 0 0 #4b628f;
-	}
-	.story-enhanced .faq-list {
-		max-height: calc(var(--stage-height) - 6rem);
+		inset: 14% 10.5% 5.5% 13.5%;
 	}
 	.ghost-theme .faq-list > strong {
-		margin-bottom: 0.4rem;
-		font-size: 2.4rem;
+		margin-bottom: 0.2rem;
+		font-size: max(2.1rem, calc(var(--pad-width) * 0.075));
 	}
 	.ghost-theme .faq-item summary {
-		min-height: 3rem;
-		padding-block: 0.6rem;
-		gap: 1rem;
-		font-size: 1.02rem;
-		line-height: 1.45;
+		min-height: 2.75rem;
+		padding-block: 0.2rem;
+		gap: 0.75rem;
+		font-size: max(0.97rem, calc(var(--pad-width) * 0.029));
+		line-height: 1.35;
 	}
-	.ghost-theme .faq-item:last-child {
-		border-bottom: 0;
-	}
-	.ghost-theme .faq-answer,
 	.ghost-theme .faq-answer p {
 		max-width: none;
-		font-size: 0.97rem;
-		line-height: 1.65;
+		margin-bottom: 0.45rem;
+		font-size: max(0.88rem, calc(var(--pad-width) * 0.0255));
+		line-height: 1.45;
+	}
+}
+@media (max-width: 767px) {
+	/* Phones: the sheet takes the width of the screen; the page behind it may run off. */
+	.ghost-theme .faq-shell {
+		--pad-width: min(108vw, 34rem, calc((100dvh - 5.75rem) / 1.133));
+	}
+	.ghost-theme .notebook {
+		translate: -1.35%;
 	}
 }
 

@@ -19,7 +19,7 @@ test('Ghost serves readable home content without JavaScript', async ({ browser }
 		expect(box.y).toBeGreaterThanOrEqual(bottom);
 		bottom = box.y + box.height;
 	}
-	await expect(page.locator('.product-tabs')).toBeHidden();
+	await expect(page.locator('.product-dots')).toBeHidden();
 	await expect(page.locator('.product-demo .arrow').first()).toBeHidden();
 	await page.locator('#faq details').last().locator('summary').click();
 	await expect(page.locator('#faq details').last().locator('.faq-answer a')).toHaveAttribute(
@@ -521,4 +521,30 @@ test('an embed in first place keeps a normal column', async ({ page }) => {
 	const first = page.locator('.news-item').first();
 	await first.evaluate((item) => item.classList.add('news-item-social'));
 	expect((await first.boundingBox())!.width).toBeGreaterThan(300);
+});
+
+test('the FAQ is written on the designer notebook at every size', async ({ page }) => {
+	for (const size of [
+		{ width: 360, height: 640 },
+		{ width: 390, height: 844 },
+		{ width: 768, height: 1024 },
+		{ width: 1440, height: 900 }
+	]) {
+		await page.setViewportSize(size);
+		await page.goto('/en/?motion=on#faq');
+		await expect(page.locator('.prototype-story')).toHaveAttribute('data-story-ready', 'true');
+		const art = page.locator('.notebook-art');
+		await expect(art).toBeVisible();
+		await expect(art).toHaveAttribute('src', /faq-notebook\.svg/);
+		const board = (await art.boundingBox())!;
+		const text = (await page.locator('.faq-list').boundingBox())!;
+		const label = `${size.width}`;
+		// Uniform scaling only: the artwork is 1158.2 × 910, turned on phones and tablets.
+		const ratio = Math.max(board.width, board.height) / Math.min(board.width, board.height);
+		expect.soft(Math.abs(ratio - 1.2728), `${label}: proportions`).toBeLessThan(0.02);
+		expect.soft(text.x, `${label}: text on screen`).toBeGreaterThanOrEqual(0);
+		expect.soft(text.x + text.width, `${label}: text on screen`).toBeLessThanOrEqual(size.width);
+		expect.soft(text.x, `${label}: text on the sheet`).toBeGreaterThan(board.x);
+		expect.soft(text.y + text.height).toBeLessThan(board.y + board.height);
+	}
 });
