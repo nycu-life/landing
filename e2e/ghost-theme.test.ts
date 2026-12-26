@@ -574,21 +574,31 @@ test('the FAQ is written on the designer notebook at every size', async ({ page 
 	}
 });
 
-test('the pinned product dots stay tappable on a short tablet', async ({ page }) => {
-	await page.setViewportSize({ width: 768, height: 600 });
-	await page.goto('/en/?motion=on#products');
-	await expect(page.locator('.prototype-story')).toHaveAttribute('data-story-ready', 'true');
-	await expect(page.locator('.product-tabs')).toHaveCount(0);
-	const dots = page.locator('.product-dots button');
-	await expect(dots).toHaveCount(4);
-	for (const index of [1, 2, 3, 0]) {
-		const dot = dots.nth(index);
-		await expect(dot).toBeInViewport({ ratio: 1 });
-		await dot.click();
-		await expect(page.locator('.product-copy h2').nth(index)).toBeVisible();
-		await expect(dot).toHaveAttribute('aria-pressed', 'true');
-	}
-});
+for (const size of [
+	{ width: 768, height: 600 },
+	{ width: 932, height: 430 },
+	{ width: 667, height: 375 }
+])
+	test(`the pinned product dots stay tappable at ${size.width}×${size.height}`, async ({
+		page
+	}) => {
+		await page.setViewportSize(size);
+		await page.goto('/en/?motion=on#products');
+		await expect(page.locator('.prototype-story')).toHaveAttribute('data-story-ready', 'true');
+		await expect(page.locator('.product-tabs')).toHaveCount(0);
+		const dots = page.locator('.product-dots button');
+		await expect(dots).toHaveCount(4);
+		for (const index of [1, 2, 3, 0]) {
+			const dot = dots.nth(index);
+			await expect(dot).toBeInViewport({ ratio: 1 });
+			await dot.click();
+			await expect(page.locator('.product-copy h2').nth(index)).toBeVisible();
+			await expect(dot).toHaveAttribute('aria-pressed', 'true');
+			await expect(
+				page.locator('.product-copy').nth(index).locator('.native-product-content > p').last()
+			).toBeInViewport({ ratio: 1 });
+		}
+	});
 
 test('the last FAQ answer is readable on a pinned landscape phone', async ({ page }) => {
 	await page.setViewportSize({ width: 667, height: 375 });

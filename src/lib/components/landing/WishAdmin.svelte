@@ -52,6 +52,7 @@
 		wish: AdminWish;
 		index: number;
 		listVersion: number;
+		applied: AdminWishUpdate;
 		update: AdminWishUpdate;
 	} | null>(null);
 	let requestVersion = 0;
@@ -217,6 +218,21 @@
 			statusFilter = nextStatus;
 			editingId = '';
 			wishes = items;
+			// A refresh may reveal that another moderator has superseded our change.
+			// Compare only fields Undo would write. Other tabs may omit this wish entirely.
+			if (undoable) {
+				const { wish, applied } = undoable;
+				const current = items.find((item) => item.id === wish.id);
+				if (
+					current &&
+					((applied.reply !== undefined && (current.reply ?? '') !== applied.reply) ||
+						(applied.status !== undefined && (current.status ?? 'open') !== applied.status) ||
+						(applied.visibility !== undefined && nextVisibility !== applied.visibility))
+				) {
+					undoable = null;
+					notice = '';
+				}
+			}
 			query = '';
 			restoreDraft();
 			return true;
@@ -325,6 +341,7 @@
 					wish,
 					index,
 					listVersion,
+					applied: update,
 					update: {
 						...(update.visibility !== undefined ? { visibility: from } : {}),
 						...(update.status !== undefined ? { status: wish.status ?? 'open' } : {}),
@@ -353,7 +370,7 @@
 	}
 
 	async function undo() {
-		if (!undoable || updatingId) return;
+		if (!undoable || updatingId || loading) return;
 		const { wish, index, listVersion, update } = undoable;
 		updatingId = wish.id;
 		error = '';
@@ -718,7 +735,7 @@
 				<div>
 					<span>{notice}</span>
 					{#if undoable}
-						<button type="button" disabled={Boolean(updatingId)} onclick={undo}
+						<button type="button" disabled={loading || Boolean(updatingId)} onclick={undo}
 							>{m.wish_admin_undo()}</button
 						>
 					{/if}

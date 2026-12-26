@@ -480,3 +480,28 @@ test('looking for a kept reply never overrides the admin or loses the text', asy
 	await expect(page.getByText('目前的清單裡找不到這則願望')).toContainText(kept.text);
 	expect(await page.evaluate((k) => sessionStorage.getItem(k), key)).toContain(kept.text);
 });
+
+test('a refresh retires undo when another moderator changed the same reply', async ({ page }) => {
+	await signIn(page);
+	let reply = '';
+	await page.route('**/api/wishes/admin**', (route) => {
+		const patch = route.request().method() === 'PATCH';
+		if (patch) reply = route.request().postDataJSON().reply;
+		const wish = { ...adminWishes[0], reply };
+		return route.fulfill({ json: { data: patch ? wish : [wish] } });
+	});
+	await page.goto('/wishpool/admin/');
+	await page.getByRole('tab', { name: '公開中' }).click();
+	await page.getByRole('button', { name: '撰寫回覆' }).click();
+	await page.getByRole('textbox', { name: '團隊回覆' }).fill('第一則回覆');
+	await page.getByRole('button', { name: '儲存回覆' }).click();
+	const undo = page.getByRole('button', { name: '復原' });
+	await expect(undo).toBeVisible();
+	const refresh = page.getByRole('button', { name: '重新整理' });
+	await refresh.click();
+	await expect(undo).toBeEnabled();
+	reply = '另一位管理員的新回覆';
+	await refresh.click();
+	await expect(page.locator('.reply-preview')).toContainText(reply);
+	await expect(undo).toHaveCount(0);
+});
