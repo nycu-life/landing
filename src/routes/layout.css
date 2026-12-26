@@ -34,8 +34,8 @@
 
 	/* Text tiers */
 	--ink: #17212e;
-	--ink-soft: #687787;
-	--muted: #8491a0;
+	--ink-soft: #526173;
+	--muted: #64728a;
 	--ink-ghost: #aab5c0;
 
 	/* Hairlines */
@@ -51,7 +51,8 @@
 
 	/* Brand / accent from the UI guideline and supplied HTML export. */
 	--brand: #0045f2;
-	--brand-ink: #167fc4;
+	/* Brand-coloured text: a deeper step of the same blue, legible on every light surface. */
+	--brand-ink: #0038c7;
 	--brand-soft: rgba(0, 69, 242, 0.1);
 	--accent: #2da7ea;
 	--accent-2: #527ae0;
@@ -298,6 +299,10 @@ img {
 .app-main {
 	flex: 1;
 	display: block;
+}
+/* Focus lands here from the skip link; the page itself is not a control. */
+.app-main:focus {
+	outline: none;
 }
 
 /* Every route wraps its content in `.page` so it sits above the fixed Aurora. */

@@ -120,9 +120,9 @@ test('home renders the published-prototype chapter structure', async ({ page }) 
 		};
 	});
 	expect(desktopMachine.width / desktopMachine.stageWidth).toBeGreaterThanOrEqual(0.44);
-	await expect(story(page)).toContainText('ABOUT US');
+	await expect(story(page)).toContainText('關於我們');
 	await expect(story(page)).toContainText('FAQ');
-	await expect(story(page)).toContainText('JOIN THE TEAM');
+	await expect(story(page)).toContainText('夥伴招募');
 	// One card per role (#63): all six roles use the shared recruitment form while the
 	// window is open; outside it (#100) the links go away and every card is stamped.
 	const joinCards = page.locator('#join .join-card');
@@ -146,7 +146,9 @@ test('home renders the published-prototype chapter structure', async ({ page }) 
 		await expect(page.locator('#join .join-head p')).toHaveText('期待下學期與你相遇');
 	}
 	await expect(page.locator('#prototype-footer')).toBeAttached();
-	await expect(page.locator('#prototype-footer nav')).toHaveCount(0);
+	// The footer repeats the site menu, so the end of a long page is not a dead end.
+	await expect(page.locator('#prototype-footer nav a[href="/devlog/"]')).toHaveText('開發日誌');
+	await expect(page.locator('.topbar-actions .download-link')).toHaveAttribute('href', '/install/');
 	await expect(page.locator('a[href="mailto:life@nycu.edu.tw"]')).toHaveText('life@nycu.edu.tw');
 	await expect(page.locator('a[href="https://www.youtube.com/@NYCU_LIFE"]').first()).toHaveText(
 		'YouTube'
@@ -1375,6 +1377,10 @@ test('phone chapters use the full stage without pushing their compositions down'
 	await page.goto('/?motion=on#about');
 	await expect(story(page)).toHaveAttribute('data-story-step-name', 'about');
 
+	// The chapter becomes active before the drop-in animation reaches its final position.
+	await page.locator('.about-copy.landed').evaluate(async (element) => {
+		await Promise.all(element.getAnimations().map((animation) => animation.finished));
+	});
 	const stage = page.locator('.story-stage');
 	const stageRect = await stage.boundingBox();
 	if (!stageRect) throw new Error('Missing story stage');

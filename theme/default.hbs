@@ -18,7 +18,7 @@
 	<body class='ghost-theme {{body_class}}'>
 		<div class='app-shell'>
 			{{{block 'header'}}}
-			<main class='app-main' id='main-content'>{{{body}}}</main>
+			<main class='app-main' id='main-content' tabindex='-1'>{{{body}}}</main>
 			{{{block 'footer'}}}
 		</div>
 		<script src='{{asset "site.js"}}' defer></script>

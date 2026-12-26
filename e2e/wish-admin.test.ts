@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const adminWishes = [
 	{
@@ -185,8 +185,14 @@ test('admins mark wishes fulfilled, reopen them, and write or clear the team rep
 	await card.getByRole('button', { name: '標記為已實現' }).click();
 	await expect(page.getByText('已標記為已實現')).toBeVisible();
 	await expect(card.getByText('✓ 已實現')).toBeVisible();
+	// Reopening cannot restore the fulfilled date, so it asks first and offers no undo.
+	page.once('dialog', (dialog) => dialog.dismiss());
+	await card.getByRole('button', { name: '重新開啟' }).click();
+	await expect(card.getByText('✓ 已實現')).toBeVisible();
+	page.once('dialog', (dialog) => dialog.accept());
 	await card.getByRole('button', { name: '重新開啟' }).click();
 	await expect(page.getByText('願望已重新開啟。')).toBeVisible();
+	await expect(page.getByRole('button', { name: '復原' })).toHaveCount(0);
 
 	await card.getByRole('button', { name: '編輯回覆' }).click();
 	await card.getByRole('button', { name: '清除回覆' }).click();
@@ -319,4 +325,183 @@ test('admin workspace stays readable in locale, appearance, and viewport matrix'
 			}
 		}
 	}
+});
+
+const signIn = (page: Page) =>
+	page.route('**/api/wishes/auth/me', (route) =>
+		route.fulfill({
+			json: {
+				data: { authenticated: true, user: { subject: 'authentik-user-id', name: '測試管理員' } }
+			}
+		})
+	);
+
+test('a hidden wish can be put back where it was', async ({ page }) => {
+	const patches: string[] = [];
+	await signIn(page);
+	await page.route('**/api/wishes/admin**', (route) => {
+		if (route.request().method() !== 'PATCH') return route.fulfill({ json: { data: adminWishes } });
+		patches.push(route.request().postData() ?? '');
+		return route.fulfill({ json: { data: adminWishes[0] } });
+	});
+	await page.goto('/wishpool/admin/');
+	const titles = page.locator('.admin-card h3');
+	await expect(titles).toHaveText(adminWishes.map((wish) => wish.title));
+	await page.locator('.admin-card').first().getByRole('button', { name: '下架' }).click();
+	await expect(titles).toHaveText([adminWishes[1].title]);
+	await page.getByRole('button', { name: '復原' }).click();
+	await expect(titles).toHaveText(adminWishes.map((wish) => wish.title));
+	await expect(page.getByRole('button', { name: '復原' })).toHaveCount(0);
+	expect(patches).toEqual(['{"visibility":"hidden"}', '{"visibility":"pending"}']);
+});
+
+for (const switchTab of [false, true])
+	test(`an unsaved reply survives an expired session (switch tabs: ${switchTab})`, async ({
+		page
+	}) => {
+		let release!: () => void;
+		const saving = new Promise<void>((resolve) => (release = resolve));
+		await signIn(page);
+		await page.route('**/api/wishes/admin**', async (route) => {
+			if (route.request().method() === 'PATCH') await saving;
+			return route.request().method() === 'PATCH'
+				? route.fulfill({
+						status: 401,
+						json: { error: { message: 'admin authorization required' } }
+					})
+				: route.fulfill({ json: { data: adminWishes } });
+		});
+		await page.goto('/wishpool/admin/');
+		await page.getByRole('tab', { name: '公開中' }).click();
+		const card = page.locator('.admin-card').first();
+		await card.getByRole('button', { name: /撰寫回覆|編輯回覆/ }).click();
+		await card.getByRole('textbox', { name: '團隊回覆' }).fill('我們下週會公布時程。');
+		await card.getByRole('button', { name: '儲存回覆' }).click();
+		if (switchTab) {
+			await page.getByRole('tab', { name: '待審核' }).click();
+			await expect(page.getByRole('textbox', { name: '團隊回覆' })).toHaveCount(0);
+		}
+		release();
+		await expect(page.getByRole('alert')).toContainText('登入已失效');
+		await expect(page.getByText('寫到一半的回覆已保留')).toBeVisible();
+
+		// Signing in again returns to this page in the same tab.
+		await page.reload();
+		await expect(page.getByRole('tab', { name: '公開中' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+		await expect(page.getByRole('textbox', { name: '團隊回覆' })).toHaveValue(
+			'我們下週會公布時程。'
+		);
+		expect(await page.evaluate(() => sessionStorage.getItem('nycu-wish-reply-draft'))).toBeNull();
+	});
+
+for (const timing of ['before', 'after'])
+	test(`undo works when switching tabs ${timing} the save finishes`, async ({ page }) => {
+		const patches: string[] = [];
+		let release: (() => void) | undefined;
+		const saved = new Promise<void>((resolve) => (release = resolve));
+		let state = 'pending';
+		await signIn(page);
+		await page.route('**/api/wishes/admin**', async (route) => {
+			const url = new URL(route.request().url());
+			if (route.request().method() === 'PATCH') {
+				patches.push(route.request().postData() ?? '');
+				if (patches.length === 1) await saved;
+				state = JSON.parse(patches.at(-1)!).visibility;
+				return route.fulfill({ json: { data: adminWishes[0] } });
+			}
+			const list = url.searchParams.get('visibility');
+			return route.fulfill({
+				json: {
+					data: list === state ? [adminWishes[0]] : list === 'published' ? [adminWishes[1]] : []
+				}
+			});
+		});
+		await page.goto('/wishpool/admin/');
+		await page.getByRole('button', { name: '核准公開' }).click();
+		if (timing === 'after') {
+			release?.();
+			await expect(page.getByRole('button', { name: '復原' })).toBeVisible();
+		}
+		await page.getByRole('tab', { name: '公開中' }).click();
+		const titles = page.locator('.admin-card h3');
+		if (timing === 'before') {
+			await expect(titles).toHaveText([adminWishes[1].title]);
+			release?.();
+		}
+		await expect(titles).toHaveText([adminWishes[0].title]);
+		if (timing === 'after') await page.getByRole('button', { name: '重新整理' }).click();
+		await page.getByRole('button', { name: '復原' }).click();
+		await expect(titles).toHaveText([adminWishes[1].title]);
+		expect(patches).toEqual(['{"visibility":"published"}', '{"visibility":"pending"}']);
+	});
+
+test('looking for a kept reply never overrides the admin or loses the text', async ({ page }) => {
+	const key = 'nycu-wish-reply-draft';
+	const kept = {
+		id: adminWishes[0].id,
+		text: '寫到一半的回覆',
+		visibility: 'pending',
+		status: 'all'
+	};
+	let release: (() => void) | undefined;
+	const slow = new Promise<void>((resolve) => (release = resolve));
+	let missing = false;
+	await signIn(page);
+	await page.addInitScript(({ key, kept }) => sessionStorage.setItem(key, JSON.stringify(kept)), {
+		key,
+		kept
+	});
+	await page.route('**/api/wishes/admin**', async (route) => {
+		const list = new URL(route.request().url()).searchParams.get('visibility');
+		if (missing) return route.fulfill({ json: { data: [] } });
+		if (list === 'pending') await slow;
+		return route.fulfill({
+			json: {
+				data: list === 'pending' ? [adminWishes[0]] : list === 'published' ? [adminWishes[1]] : []
+			}
+		});
+	});
+	// The admin moves on while the draft's list is still loading.
+	await page.goto('/wishpool/admin/');
+	await page.getByRole('tab', { name: '公開中' }).click();
+	await expect(page.locator('.admin-card h3')).toHaveText([adminWishes[1].title]);
+	release?.();
+	await expect(page.getByRole('tab', { name: '公開中' })).toHaveAttribute('aria-selected', 'true');
+	expect(await page.evaluate((k) => sessionStorage.getItem(k), key)).toContain(kept.text);
+	await page.getByRole('tab', { name: '待審核' }).click();
+	await expect(page.getByRole('textbox', { name: '團隊回覆' })).toHaveValue(kept.text);
+
+	// Not found anywhere: say so and keep the text.
+	missing = true;
+	await page.reload();
+	await expect(page.getByText('目前的清單裡找不到這則願望')).toContainText(kept.text);
+	expect(await page.evaluate((k) => sessionStorage.getItem(k), key)).toContain(kept.text);
+});
+
+test('a refresh retires undo when another moderator changed the same reply', async ({ page }) => {
+	await signIn(page);
+	let reply = '';
+	await page.route('**/api/wishes/admin**', (route) => {
+		const patch = route.request().method() === 'PATCH';
+		if (patch) reply = route.request().postDataJSON().reply;
+		const wish = { ...adminWishes[0], reply };
+		return route.fulfill({ json: { data: patch ? wish : [wish] } });
+	});
+	await page.goto('/wishpool/admin/');
+	await page.getByRole('tab', { name: '公開中' }).click();
+	await page.getByRole('button', { name: '撰寫回覆' }).click();
+	await page.getByRole('textbox', { name: '團隊回覆' }).fill('第一則回覆');
+	await page.getByRole('button', { name: '儲存回覆' }).click();
+	const undo = page.getByRole('button', { name: '復原' });
+	await expect(undo).toBeVisible();
+	const refresh = page.getByRole('button', { name: '重新整理' });
+	await refresh.click();
+	await expect(undo).toBeEnabled();
+	reply = '另一位管理員的新回覆';
+	await refresh.click();
+	await expect(page.locator('.reply-preview')).toContainText(reply);
+	await expect(undo).toHaveCount(0);
 });

@@ -12,6 +12,18 @@
 			<img src="{base}/brand/logo-horizontal-white.svg" alt={m.brand_name()} />
 			<p>{m.footer_tagline()}</p>
 		</div>
+		<nav class="footer-explore" aria-label={m.footer_explore()}>
+			<strong>{m.footer_explore()}</strong>
+			<ul class="nav">
+				{#each site.navigation as link (link.href)}
+					<li>
+						<a href={link.href.startsWith('/') ? `${base}${link.href}` : link.href}
+							>{link.label()}</a
+						>
+					</li>
+				{/each}
+			</ul>
+		</nav>
 		<div class="footer-contact">
 			<strong>{m.menu_contact_label()}</strong>
 			<a href={`mailto:${site.settings.contactEmail}`}>{site.settings.contactEmail}</a>
@@ -98,8 +110,11 @@
 		width: min(70rem, 100%);
 		margin: 0 auto;
 		display: grid;
-		grid-template-columns: minmax(14rem, 1.5fr) minmax(9rem, 0.8fr) minmax(13rem, 1fr);
-		gap: clamp(1.75rem, 4vw, 4rem);
+		grid-template-columns: minmax(13rem, 1.4fr) minmax(8rem, 0.7fr) minmax(9rem, 0.8fr) minmax(
+				13rem,
+				1fr
+			);
+		gap: clamp(1.75rem, 3.5vw, 3.5rem);
 	}
 	.footer-brand img {
 		display: block;
@@ -111,17 +126,25 @@
 		color: #d1d5db;
 		line-height: 1.7;
 	}
+	.footer-explore,
 	.footer-contact,
 	.footer-downloads {
 		display: flex;
 		flex-direction: column;
 		gap: 0.65rem;
 	}
+	.footer-explore .nav {
+		display: grid;
+		gap: 0.65rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
 	.footer-grid strong {
 		margin-bottom: 0.25rem;
-		color: #9ca3af;
-		font-size: 0.75rem;
-		letter-spacing: 0.13em;
+		color: #c3cad5;
+		font-size: 0.82rem;
+		letter-spacing: 0.04em;
 		text-transform: uppercase;
 	}
 	.footer-grid a {
@@ -184,7 +207,7 @@
 	}
 	.store-copy small {
 		color: #d1d5db;
-		font-size: 0.62rem;
+		font-size: 0.72rem;
 	}
 	.store-copy > span {
 		font-size: 0.9rem;
@@ -199,8 +222,8 @@
 		display: flex;
 		justify-content: space-between;
 		gap: 1rem;
-		color: #9ca3af;
-		font-size: 0.72rem;
+		color: #c3cad5;
+		font-size: 0.82rem;
 	}
 	.made-with {
 		display: inline-flex;

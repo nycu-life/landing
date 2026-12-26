@@ -20,6 +20,7 @@
 
 	let menuOpen = $state(false);
 	let menuButton: HTMLButtonElement | undefined = $state();
+	let header: HTMLElement | undefined = $state();
 
 	const logoSrc = $derived(
 		`${base}/brand/${darkMode ? 'logo-horizontal-white.svg' : 'logo-horizontal-blue.svg'}`
@@ -48,9 +49,15 @@
 	};
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window
+	onkeydown={onKeydown}
+	onclick={(event) => {
+		if (menuOpen && !header?.contains(event.target as Node)) menuOpen = false;
+	}}
+/>
 
-<header class="topbar" class:menu-open={menuOpen}>
+<a class="skip-link" href="#main-content">{m.skip_to_content()}</a>
+<header class="topbar" class:menu-open={menuOpen} bind:this={header}>
 	<a class="topbar-brand" href="{base}/" aria-label={m.menu_home()}>
 		<img src={logoSrc} alt="NYCU LIFE" />
 	</a>
@@ -66,6 +73,11 @@
 		{/each}
 	</nav>
 	<div class="topbar-actions">
+		<a class="download-link" href="{base}/install/" data-sveltekit-reload
+			><span class="download-long">{m.nav_download()}</span><span class="download-short"
+				>{m.nav_download_short()}</span
+			></a
+		>
 		<!-- Designer's blob sticker; the baked label is erased and replaced by live, translated text. -->
 		<a
 			class="sticker-link"
@@ -130,6 +142,7 @@
 				onclick={() => (menuOpen = false)}>{m.nav_wishpool()}</a
 			>
 		</nav>
+		<a class="menu-download" href="{base}/install/" data-sveltekit-reload>{m.nav_download()}</a>
 		<div class="menu-controls">
 			<LocaleSwitch />
 			<button
@@ -223,6 +236,55 @@
 		align-items: center;
 		gap: 0.55rem;
 	}
+	/* First stop for keyboard users; out of sight until it has focus. */
+	.skip-link {
+		position: fixed;
+		z-index: 200;
+		top: 0.75rem;
+		left: 0.75rem;
+		padding: 0.7rem 1.1rem;
+		border-radius: 999px;
+		background: var(--ink);
+		color: var(--base);
+		font-weight: 700;
+		opacity: 0;
+		pointer-events: none;
+	}
+	.skip-link:focus {
+		opacity: 1;
+		pointer-events: auto;
+	}
+	.download-link,
+	.menu-download {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: 1.5px solid var(--brand);
+		border-radius: 999px;
+		color: var(--brand);
+		font-weight: 700;
+		white-space: nowrap;
+	}
+	.download-link {
+		height: 2.5rem;
+		padding: 0 1rem;
+		font-size: 0.85rem;
+	}
+	.download-short {
+		display: none;
+	}
+	.download-link:hover {
+		background: var(--brand-soft);
+	}
+	/* The bar stays visible above the open menu, so the menu only carries the download where
+	   the bar has no room for it (below 375px). */
+	.menu-download {
+		display: none;
+		min-height: 3.1rem;
+		background: var(--brand);
+		color: var(--surface);
+		font-size: 1.05rem;
+	}
 	.sticker-link {
 		position: relative;
 		display: inline-flex;
@@ -291,8 +353,8 @@
 		display: inline-grid;
 		place-items: center;
 		flex: 0 0 auto;
-		width: 2.5rem;
-		height: 2.5rem;
+		width: 2.75rem;
+		height: 2.75rem;
 		padding: 0;
 		border: 1px solid var(--line-strong);
 		border-radius: 999px;
@@ -310,6 +372,8 @@
 	}
 	.theme-toggle:focus-visible,
 	.menu-toggle:focus-visible,
+	.download-link:focus-visible,
+	.menu-download:focus-visible,
 	.sticker-link:focus-visible,
 	.topbar-nav a:focus-visible,
 	.topbar-menu a:focus-visible {
@@ -327,12 +391,18 @@
 		right: 0;
 		display: grid;
 		gap: 1.25rem;
-		padding: 0.75rem var(--gutter) 1.5rem;
+		align-content: start;
+		padding: 0.5rem var(--gutter) max(1.5rem, env(safe-area-inset-bottom));
 		max-height: calc(100dvh - 4.75rem);
 		overflow-y: auto;
+		overscroll-behavior: contain;
 		background: var(--surface);
 		border-bottom: 1px solid var(--line);
-		box-shadow: 0 18px 32px rgba(15, 30, 60, 0.12);
+		/* The page behind the open menu steps back, so the sheet reads as one layer. */
+		box-shadow:
+			0 18px 32px rgba(15, 30, 60, 0.12),
+			0 0 0 100vmax rgba(11, 18, 32, 0.42);
+		clip-path: inset(0 -100vmax -100vmax);
 	}
 	.topbar-menu[hidden] {
 		display: none;
@@ -341,7 +411,10 @@
 		display: grid;
 	}
 	.topbar-menu nav a {
-		padding: 0.85rem 0.25rem;
+		display: flex;
+		align-items: center;
+		min-height: 3.25rem;
+		padding: 0.5rem 0.25rem;
 		border-bottom: 1px solid var(--line);
 		color: var(--ink);
 		font-size: 1.05rem;
@@ -366,9 +439,9 @@
 		font-weight: 600;
 	}
 
-	/* Five text links + sticker + controls need ~1060px; below that the links and the
-	   locale/theme controls move into the burger menu, the Wish Pool sticker stays visible. */
-	@media (max-width: 1080px) {
+	/* Six text links + download + sticker + controls need ~1220px; below that the links and
+	   the locale/theme controls move into the burger menu, the Wish Pool sticker stays visible. */
+	@media (max-width: 1239px) {
 		.topbar-nav,
 		.topbar-controls {
 			display: none;
@@ -377,12 +450,23 @@
 			display: inline-grid;
 		}
 	}
-	@media (min-width: 1081px) {
+	@media (min-width: 1240px) {
 		.topbar-menu {
 			display: none;
 		}
 	}
 	@media (max-width: 680px) {
+		/* Phones: the short label fits beside the sticker and the menu. */
+		.download-long {
+			display: none;
+		}
+		.download-short {
+			display: inline;
+		}
+		.download-link {
+			height: 2.35rem;
+			padding: 0 0.7rem;
+		}
 		.topbar-actions {
 			gap: 0.45rem;
 		}
@@ -397,10 +481,16 @@
 			gap: 0.5rem;
 		}
 		.topbar-brand img {
-			width: 8rem;
+			width: 6.9rem;
 		}
 	}
-	@media (max-width: 360px) {
+	@media (max-width: 374px) {
+		.download-link {
+			display: none;
+		}
+		.menu-download {
+			display: inline-flex;
+		}
 		.topbar {
 			gap: 0.35rem;
 		}

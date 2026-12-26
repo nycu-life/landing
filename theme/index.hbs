@@ -3,9 +3,10 @@
 {{#contentFor "header"}}{{> "[[locale]]/header"}}{{/contentFor}}
 {{#contentFor "footer"}}{{> "[[locale]]/footer"}}{{/contentFor}}
 <div class="page devlog-page">
-    <header class="page-head"><span class="devlog-eyebrow">[[sectionEyebrow]]</span><h1 class="page-title">[[sectionTitle]]</h1><p class="page-lede">[[sectionDescription]]</p></header>
+    [[readingTabs]]
+    <header class="page-head"><span class="devlog-eyebrow">[[sectionEyebrow]]</span><h1 class="page-title">[[sectionTitle]]</h1><p class="page-lede">[[sectionDescription]]</p>[[sectionExtra]]</header>
     {{#if posts}}
-    <div class="native-post-grid">{{#foreach posts}}{{> "card"}}{{/foreach}}</div>
+    <div class="native-post-grid [[gridClass]]{{#if pagination.prev}} is-later-page{{/if}}">{{#foreach posts}}{{> "card"}}{{/foreach}}</div>
     {{else}}
     <section class="collection-empty" aria-labelledby="collection-empty-title">
         <img class="collection-empty-art" src="{{asset 'story/designer/wishpool/machine.svg'}}" alt="" width="180" height="180">

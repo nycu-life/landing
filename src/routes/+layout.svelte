@@ -105,7 +105,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 -->
 <div class="app-shell" data-sveltekit-reload={data.nativeGhost ? true : undefined}>
 	<TopBar {darkMode} ontoggletheme={() => (darkMode = !darkMode)} />
-	<main class="app-main">
+	<main class="app-main" id="main-content" tabindex="-1">
 		{@render children()}
 	</main>
 </div>

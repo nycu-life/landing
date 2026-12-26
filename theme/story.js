@@ -150,7 +150,15 @@ if (storyEl) {
 			button.setAttribute('aria-pressed', String(selected));
 		}
 	};
+	const chapterLinks = [...document.querySelectorAll('.topbar .nav a')].filter(
+		(link) => link.hash && link.pathname === location.pathname
+	);
 	const syncStory = () => {
+		for (const link of chapterLinks) {
+			if (!reducedMotion && link.hash === `#${chapters[chapterIndex].id}`)
+				link.setAttribute('aria-current', 'location');
+			else link.removeAttribute('aria-current');
+		}
 		storyEl.dataset.storyStep = String(chapterIndex);
 		storyEl.dataset.storyStepName = chapters[chapterIndex].id;
 		storyEl.querySelectorAll('.story-scene').forEach((scene, index) => {
@@ -412,6 +420,9 @@ if (storyEl) {
 		const chapter = chapters.find((entry) => entry.id === id);
 		if (!chapter) return;
 		measure();
+		// A chapter that scrolls inside itself opens at its beginning, not where it was left.
+		for (const scroller of document.querySelectorAll(`#${id} :is(.join-shell, .faq-list)`))
+			scroller.scrollTop = 0;
 		if (reducedMotion) {
 			document.getElementById(id)?.scrollIntoView();
 			return;
@@ -540,10 +551,6 @@ if (storyEl) {
 			zoneExited = false;
 			activeProduct = lastProgress <= PRODUCT_ZONE.start ? 0 : products.length - 1;
 			snapToZoneCenter();
-		}
-		if (reducedMotion && inZone) {
-			const zoneShare = (progress - PRODUCT_ZONE.start) / (PRODUCT_ZONE.end - PRODUCT_ZONE.start);
-			activeProduct = Math.min(products.length - 1, Math.floor(zoneShare * products.length));
 		}
 		lastProgress = progress;
 		applyProgress(progress);

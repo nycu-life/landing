@@ -26,30 +26,102 @@ for (const button of themeButtons)
 // (/devlog/<slug>/ → 開發日誌). aria-current carries the state the styles show.
 for (const link of document.querySelectorAll('.topbar-nav .nav a, .topbar-menu .nav a')) {
 	const path = new URL(link.href, location.href).pathname;
+	// Ghost also calls every #chapter link of the open page current; the home story marks
+	// the one chapter on screen instead (theme/story.js).
 	const current =
-		link.closest('.nav-current') ||
-		(path !== '/' && path !== '/en/' && !link.hash && location.pathname.startsWith(path));
+		!link.hash &&
+		(link.closest('.nav-current') ||
+			(path !== '/' && path !== '/en/' && location.pathname.startsWith(path)));
 	if (current && new URL(link.href, location.href).origin === location.origin)
 		link.setAttribute('aria-current', 'page');
 }
+// The products page belongs to the 產品 menu item even when that links to the home chapter.
+if (/^\/(?:en\/)?products\/$/.test(location.pathname))
+	for (const link of document.querySelectorAll('.topbar .nav a'))
+		if (link.hash === '#products') link.setAttribute('aria-current', 'page');
+
+// Chinese has no spaces, so a heading can break inside a word (「對／比」). Mark the word
+// boundaries and let the browser break only there.
+if (!english && window.Intl?.Segmenter) {
+	const words = new Intl.Segmenter('zh-Hant', { granularity: 'word' });
+	const phrase = (node) => {
+		const parts = [...words.segment(node.data)].map((part) => part.segment);
+		if (parts.length < 2) return;
+		const pieces = document.createDocumentFragment();
+		parts.forEach((part, index) => {
+			// Never offer a break before closing punctuation or after an opening bracket.
+			if (index && !/^[\p{P}\s]/u.test(part) && !/[\p{Ps}\p{Pi}]$/u.test(parts[index - 1]))
+				pieces.append(document.createElement('wbr'));
+			pieces.append(part);
+		});
+		node.replaceWith(pieces);
+	};
+	for (const heading of document.querySelectorAll(
+		'.article-title, .native-post-copy h2, .page-title, .section-title, .join-card-hook, .faq-question-text, .wish-invite h2'
+	)) {
+		for (const node of [...heading.childNodes]) if (node.nodeType === Node.TEXT_NODE) phrase(node);
+		heading.classList.add('phrased');
+	}
+}
+
+// While recruiting is closed the openings fold to one line each; the full text is a tap
+// away. Without JavaScript every card stays open.
+const roleToggle = document.querySelector('.join-toggle');
+if (roleToggle) {
+	const scene = roleToggle.closest('.join-scene');
+	const fold = (folded) => {
+		scene.classList.toggle('roles-folded', folded);
+		roleToggle.setAttribute('aria-expanded', String(!folded));
+		roleToggle.textContent = folded ? roleToggle.dataset.labelShow : roleToggle.dataset.labelHide;
+	};
+	roleToggle.hidden = false;
+	fold(true);
+	roleToggle.addEventListener('click', () => fold(!scene.classList.contains('roles-folded')));
+}
+
+// A cover that cannot load becomes the tagged brand cover instead of an empty block.
+for (const cover of document.querySelectorAll('img.native-post-cover')) {
+	const replace = () => {
+		const fallback = document.createElement('span');
+		fallback.className = 'native-post-cover native-post-cover-fallback';
+		fallback.setAttribute('aria-hidden', 'true');
+		const label = document.createElement('span');
+		label.textContent =
+			cover.closest('.native-post-card')?.querySelector('.post-chip')?.textContent ?? 'NYCU LIFE';
+		fallback.append(label);
+		cover.replaceWith(fallback);
+	};
+	// Some browsers report a size-less SVG as 0 wide although it loaded, so ask again.
+	if (cover.complete && cover.currentSrc && !cover.naturalWidth) {
+		const probe = new Image();
+		probe.onerror = replace;
+		probe.src = cover.currentSrc;
+	} else cover.addEventListener('error', replace, { once: true });
+}
+
 const menuButton = document.querySelector('.menu-toggle');
 const menu = document.querySelector('#topbar-menu');
-const closeMenu = () => {
-	if (menu) menu.hidden = true;
-	menuButton?.setAttribute('aria-expanded', 'false');
+const setMenu = (open) => {
+	if (!menu || !menuButton) return;
+	menu.hidden = !open;
+	menuButton.setAttribute('aria-expanded', String(open));
+	menuButton.setAttribute(
+		'aria-label',
+		open ? menuButton.dataset.labelClose : menuButton.dataset.labelOpen
+	);
 };
-menuButton?.addEventListener('click', () => {
-	menu.hidden = !menu.hidden;
-	menuButton.setAttribute('aria-expanded', String(!menu.hidden));
-});
+menuButton?.addEventListener('click', () => setMenu(menu.hidden));
 menu?.addEventListener('click', (event) => {
-	if (event.target.closest('a')) closeMenu();
+	if (event.target.closest('a')) setMenu(false);
+});
+document.addEventListener('click', (event) => {
+	if (menu && !menu.hidden && !event.target.closest('.topbar')) setMenu(false);
 });
 document.addEventListener('keydown', (event) => {
-	if (event.key === 'Escape') {
-		closeMenu();
-		menuButton?.focus();
-	}
+	// Only an open menu owns Escape; otherwise focus would jump to the menu button.
+	if (event.key !== 'Escape' || !menu || menu.hidden) return;
+	setMenu(false);
+	menuButton.focus();
 });
 for (const link of document.querySelectorAll('[data-locale-switch]')) {
 	const current = location.pathname.replace(/^\/en(?=\/)/, '');
@@ -242,12 +314,19 @@ for (const frame of document.querySelectorAll('.team-film, .film-frame')) {
 	const id = /youtube(?:-nocookie)?\.com\/embed\/([\w-]{6,})/.exec(src)?.[1];
 	if (!id) continue;
 	frame.classList.add('has-film-poster');
-	frame.style.setProperty('--film-poster', `url("https://i.ytimg.com/vi/${id}/hqdefault.jpg")`);
+	const poster = (name) => `https://i.ytimg.com/vi/${id}/${name}.jpg`;
+	frame.style.setProperty('--film-poster', `url("${poster('hqdefault')}")`);
+	// Most videos also have a 1280px poster; YouTube answers with a 120px grey stub otherwise.
+	const large = new Image();
+	large.onload = () => {
+		if (large.naturalWidth > 480) frame.style.setProperty('--film-poster', `url("${large.src}")`);
+	};
+	large.src = poster('maxresdefault');
 }
 
 // Menu labels like "Dev log (中文)" (Chinese-only articles in the English menu) show
 // the language as a small badge instead of a parenthesis.
-for (const link of document.querySelectorAll('.topbar .nav a')) {
+for (const link of document.querySelectorAll('.topbar .nav a, .footer-explore .nav a')) {
 	const match = /^(.*?)\s*\((中文|ZH)\)$/.exec(link.textContent.trim());
 	if (!match) continue;
 	const badge = document.createElement('span');

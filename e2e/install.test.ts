@@ -85,14 +85,12 @@ test('download choices work without JavaScript', async ({ browser, baseURL }) =>
 	const page = await context.newPage();
 	await page.goto(`${baseURL}/install`);
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	await expect(page.getByRole('link', { name: /Google Play/ })).toHaveAttribute(
-		'href',
-		cases[0].location!
-	);
-	await expect(page.getByRole('link', { name: /App Store/ })).toHaveAttribute(
-		'href',
-		cases[1].location!
-	);
+	await expect(
+		page.locator('.install-page').getByRole('link', { name: /Google Play/ })
+	).toHaveAttribute('href', cases[0].location!);
+	await expect(
+		page.locator('.install-page').getByRole('link', { name: /App Store/ })
+	).toHaveAttribute('href', cases[1].location!);
 	await context.close();
 });
 
@@ -125,7 +123,7 @@ for (const viewport of [
 					locale === 'en' ? 'Download NYCU LIFE' : '下載 NYCU LIFE'
 				);
 				for (const name of [/Google Play/, /App Store/]) {
-					await expect(page.getByRole('link', { name })).toBeInViewport();
+					await expect(page.locator('.install-page').getByRole('link', { name })).toBeInViewport();
 				}
 				expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 					viewport.width
@@ -135,6 +133,10 @@ for (const viewport of [
 						.locator('.app-icon')
 						.evaluate((image) => (image as HTMLImageElement).naturalWidth)
 				).toBeGreaterThan(0);
+				// Computers get a QR code to hand over to the phone; phones do not scan themselves.
+				const qr = page.locator('.scan img');
+				if (viewport.name === 'phone') await expect(qr).toBeHidden();
+				else await expect(qr).toBeInViewport();
 				if (process.env.VISUAL_AUDIT_SCREENSHOTS) {
 					await page.screenshot({
 						path: `${process.env.VISUAL_AUDIT_SCREENSHOTS}/install-${viewport.name}-${locale}-${theme}.png`,

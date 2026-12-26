@@ -24,6 +24,17 @@ type WishListResponse = { data: Wish[]; meta?: { total?: number } };
 type WishResponse = { data: Wish; meta?: { pending?: boolean } };
 type SupportResponse = { data: { supported: boolean; supportCount: number } };
 
+/** Carries the HTTP status, so the page can explain a failure in the visitor's language. */
+export class WishRequestError extends Error {
+	constructor(
+		message: string,
+		readonly status: number
+	) {
+		super(message);
+		this.name = 'WishRequestError';
+	}
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	const response = await fetch(path, {
 		...init,
@@ -42,7 +53,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 			payload && typeof payload === 'object' && 'error' in payload && payload.error?.message
 				? payload.error.message
 				: `Wish API returned ${response.status}`;
-		throw new Error(message);
+		throw new WishRequestError(message, response.status);
 	}
 	return payload as T;
 }

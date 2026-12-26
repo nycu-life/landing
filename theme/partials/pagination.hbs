@@ -1,0 +1,5 @@
+<nav class="pagination" aria-label="{{copy 'pagination_aria'}}">
+    {{#if prev}}<a class="newer-posts" href="{{page_url prev}}">← {{copy 'pagination_newer'}}</a>{{/if}}
+    <span class="page-number">{{page}} / {{pages}}</span>
+    {{#if next}}<a class="older-posts" href="{{page_url next}}">{{copy 'pagination_older'}} →</a>{{/if}}
+</nav>

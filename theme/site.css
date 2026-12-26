@@ -51,9 +51,6 @@ html:has(.prototype-story) {
 	margin: 0;
 	padding: 0;
 }
-.topbar-menu li a {
-	display: block;
-}
 /* Ghost rich text keeps the original component's typography and layout. */
 .locale-option {
 	display: inline-grid;
@@ -80,9 +77,6 @@ html:has(.prototype-story) {
 	list-style: none;
 	margin: 0;
 	padding: 0;
-}
-.topbar-menu li a {
-	display: block;
 }
 .section-content p {
 	margin: 1.15rem 0 0;
@@ -193,10 +187,12 @@ html:has(.prototype-story) {
 .faq-item[open] summary .faq-icon::after {
 	transform: translate(-50%, -50%) rotate(0deg);
 }
+/* The notebook covers most of the chapter, so a scroll that starts on it has to reach the
+   page: containing it traps the wheel and the thumb even when nothing overflows. */
 .ghost-theme .faq-list {
 	overflow-y: auto;
 	overflow-x: hidden;
-	overscroll-behavior-y: contain;
+	overscroll-behavior-y: auto;
 }
 .faq-answer a {
 	text-decoration: underline;
@@ -640,7 +636,7 @@ html:has(.prototype-story) {
 		grid-template-columns: 1fr;
 	}
 	.product-entry-shot {
-		max-width: 14rem;
+		width: 14rem;
 		margin-inline: auto;
 	}
 }
@@ -648,27 +644,40 @@ html:has(.prototype-story) {
 /* 最新消息 (/news/): Ghost posts; a post that is only an Instagram or Threads
    link shows the network's official embed (theme/site.js). */
 .news-follow {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 0.5rem 1rem;
-	margin: 1.5rem 0 0;
-	color: var(--ink-soft);
+	margin: 0.25rem 0 0;
 }
 .social-profiles {
-	display: inline-flex;
-	gap: 1rem;
-	font-weight: 650;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.6rem;
 }
 .social-profiles a {
-	color: var(--brand-ink);
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	padding: 0 1.1rem;
+	border: 1.5px solid var(--line-strong);
+	border-radius: 999px;
+	background: var(--surface);
+	color: var(--ink);
+	font-size: 0.95rem;
+	font-weight: 650;
+}
+.social-profiles a::after {
+	content: '↗';
+	margin-left: 0.35rem;
+	color: var(--brand);
+}
+.social-profiles a:hover {
+	border-color: var(--brand);
+	color: var(--brand);
 }
 .news-stream {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	align-items: start;
 	gap: 1.5rem;
-	margin: 2.5rem 0 0;
+	margin: 0;
 	padding: 0;
 	list-style: none;
 }
@@ -719,9 +728,6 @@ html:has(.prototype-story) {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
-:root[data-theme='dark'] .product-entry-body > p a {
-	color: var(--base);
-}
 
 /* Product image cards are the source of the phone screenshots (story.js); they are
    never shown in the copy, including with reduced motion or without JavaScript.
@@ -765,6 +771,7 @@ html:has(.prototype-story) {
 .collection-empty h2 {
 	margin: 0;
 	font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+	font-weight: 700;
 	line-height: 1.3;
 }
 .collection-empty p {
@@ -780,20 +787,8 @@ html:has(.prototype-story) {
 	gap: 0.4rem;
 	min-height: 2.75rem;
 	margin-top: 0.25rem;
-	padding: 0 1.25rem;
-	border-radius: 999px;
-	background: var(--brand);
-	color: #fff;
 	font-weight: 700;
 	text-decoration: none;
-}
-:root[data-theme='dark'] .collection-empty-link,
-:root[data-theme='dark'] .status-primary {
-	color: var(--base);
-}
-.collection-empty-link:hover,
-.status-primary:hover {
-	filter: brightness(1.08);
 }
 .collection-empty-link:focus-visible,
 .status-actions a:focus-visible {
@@ -885,10 +880,10 @@ html:has(.prototype-story) {
 
 /* Current section in the top bar (theme/site.js sets aria-current), matching the
    Wish Pool's Svelte top bar. */
-.topbar-nav .nav a[aria-current='page'] {
+.topbar-nav .nav a[aria-current] {
 	color: var(--brand);
 }
-.topbar-nav .nav a[aria-current='page']::after {
+.topbar-nav .nav a[aria-current]::after {
 	content: '';
 	position: absolute;
 	left: 0;
@@ -898,7 +893,7 @@ html:has(.prototype-story) {
 	border-radius: 2px;
 	background: currentColor;
 }
-.topbar-menu .nav a[aria-current='page'] {
+.topbar-menu .nav a[aria-current] {
 	color: var(--brand);
 	font-weight: 750;
 }
@@ -980,6 +975,7 @@ html:has(.prototype-story) {
 .native-post-copy h2 {
 	margin: 0;
 	font-size: 1.25rem;
+	font-weight: 700;
 	line-height: 1.4;
 	text-wrap: pretty;
 }
@@ -1080,7 +1076,7 @@ html:has(.prototype-story) {
    just the machine (5:4, anchored right) so it reads at card size. */
 .collection-empty-art,
 .status-art {
-	width: clamp(8rem, 18vw, 12rem);
+	width: clamp(11rem, 22vw, 17rem);
 	aspect-ratio: 5 / 4;
 	object-fit: cover;
 	object-position: 100% 50%;
@@ -1104,6 +1100,233 @@ html:has(.prototype-story) {
 .ghost-theme .scroll-hint {
 	display: none;
 }
+/* Rings and the hand bleed past the phone on purpose; without the pinned stage they
+   would otherwise widen the page. */
+.prototype-home {
+	overflow-x: clip;
+}
+
+/* Reading pages: one switcher across news, dev log and comics. */
+.reading-tabs {
+	display: flex;
+	gap: 0.35rem;
+	margin: 0 0 clamp(1.25rem, 3vw, 2rem);
+	overflow-x: auto;
+	scrollbar-width: none;
+	border-bottom: 1px solid var(--line-strong);
+}
+.reading-tabs a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.9rem;
+	padding: 0 1rem;
+	border-bottom: 3px solid transparent;
+	margin-bottom: -1px;
+	color: var(--ink-soft);
+	font-weight: 650;
+	white-space: nowrap;
+}
+.reading-tabs a:hover {
+	color: var(--brand);
+}
+.reading-tabs a[aria-current] {
+	border-color: var(--brand);
+	color: var(--brand);
+	font-weight: 750;
+}
+.reading-tabs a:focus-visible {
+	outline-offset: -3px;
+}
+.reading-tabs ~ .page-head {
+	gap: 0.6rem;
+	margin-bottom: clamp(1.25rem, 3vw, 2rem);
+}
+/* The switcher already names the section. */
+.reading-tabs:has([aria-current='page']) ~ .page-head .devlog-eyebrow {
+	display: none;
+}
+.page-title {
+	line-height: 1.15;
+	letter-spacing: -0.02em;
+}
+.section-start {
+	justify-self: start;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-height: 2.75rem;
+	padding: 0 1.25rem;
+	border-radius: 999px;
+	background: var(--brand);
+	color: var(--surface);
+	font-weight: 700;
+}
+/* First page: the newest post leads, the rest follow three across. */
+@media (min-width: 768px) {
+	.is-featured:not(.is-later-page) > :first-child:not(.news-item-social) {
+		grid-column: 1 / -1;
+	}
+	.native-post-grid.is-featured:not(.is-later-page) > .native-post-card:first-child > a,
+	.news-stream.is-featured:not(.is-later-page) > .news-item:first-child > .native-post-card > a {
+		display: grid;
+		grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+		align-items: stretch;
+	}
+	.is-featured:not(.is-later-page) > :first-child .native-post-cover {
+		height: 100%;
+		max-height: 24rem;
+	}
+	.is-featured:not(.is-later-page) > :first-child .native-post-copy {
+		justify-content: center;
+		padding: clamp(1.5rem, 3vw, 2.75rem);
+	}
+	.is-featured:not(.is-later-page) > :first-child .native-post-copy h2 {
+		font-size: clamp(1.5rem, 2.4vw, 2rem);
+	}
+	.is-featured:not(.is-later-page) > :first-child .post-chips {
+		margin-top: 0.25rem;
+	}
+}
+/* Phones: the lead post keeps its cover; the rest become compact rows, so a screen
+   shows four or five posts instead of one and a half. */
+@media (max-width: 767px) {
+	.native-post-grid:not(.is-comics),
+	.news-stream {
+		gap: 0.75rem;
+	}
+	.news-stream.is-featured > .news-item:not(:first-child) > .native-post-card > a,
+	.native-post-grid.is-featured > .native-post-card:not(:first-child) > a,
+	.native-post-grid:not(.is-featured, .is-comics) > .native-post-card > a,
+	.is-later-page .native-post-card > a {
+		display: grid;
+		grid-template-columns: 7rem minmax(0, 1fr);
+		align-items: stretch;
+	}
+	.is-featured > :not(:first-child) .native-post-cover,
+	.native-post-grid:not(.is-featured, .is-comics) .native-post-cover,
+	.is-later-page .native-post-cover {
+		height: 100%;
+		min-height: 7rem;
+		aspect-ratio: auto;
+	}
+	.is-featured > :not(:first-child) .native-post-cover-fallback,
+	.native-post-grid:not(.is-featured, .is-comics) .native-post-cover-fallback {
+		padding: 0.5rem;
+	}
+	.is-featured > :not(:first-child) .native-post-cover-fallback > span,
+	.native-post-grid:not(.is-featured, .is-comics) .native-post-cover-fallback > span {
+		padding: 0.25rem 0.6rem;
+		font-size: 0.85rem;
+	}
+	.is-featured > :not(:first-child) .native-post-copy,
+	.native-post-grid:not(.is-featured, .is-comics) .native-post-copy,
+	.is-later-page .native-post-copy {
+		gap: 0.3rem;
+		padding: 0.85rem 1rem;
+	}
+	.is-featured > :not(:first-child) .native-post-copy h2,
+	.native-post-grid:not(.is-featured, .is-comics) .native-post-copy h2,
+	.is-later-page .native-post-copy h2 {
+		font-size: 1.05rem;
+	}
+	.is-featured > :not(:first-child) .native-post-copy p,
+	.native-post-grid:not(.is-featured, .is-comics) .native-post-copy p,
+	.is-later-page .native-post-copy p {
+		-webkit-line-clamp: 2;
+		font-size: 0.92rem;
+	}
+	.is-featured > :not(:first-child) .post-chips {
+		display: none;
+	}
+}
+/* Comics keep their square covers, and more of them per row. */
+.native-post-grid.is-comics {
+	grid-template-columns: repeat(auto-fill, minmax(min(46%, 15rem), 1fr));
+}
+.is-comics .native-post-cover {
+	aspect-ratio: 1;
+}
+.is-comics .native-post-copy {
+	gap: 0.25rem;
+	padding: 0.9rem 1.1rem 1.1rem;
+}
+@media (max-width: 767px) {
+	.native-post-grid.is-comics {
+		gap: 0.85rem;
+	}
+	.is-comics .native-post-copy p {
+		display: none;
+	}
+}
+.article-back {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-height: 2.75rem;
+	color: var(--brand);
+	font-weight: 700;
+}
+.article-back:hover {
+	text-decoration: underline;
+	text-underline-offset: 0.25em;
+}
+.article-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1rem;
+	margin: 0;
+	color: var(--ink-soft);
+	font-size: 0.95rem;
+	font-variant-numeric: tabular-nums;
+}
+.gh-content blockquote {
+	font-style: normal;
+}
+.pagination {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	gap: 1rem;
+}
+.pagination a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	color: var(--brand);
+	font-weight: 700;
+}
+.pagination .page-number {
+	grid-column: 2;
+	color: var(--ink-soft);
+	font-variant-numeric: tabular-nums;
+}
+.pagination .older-posts {
+	grid-column: 3;
+	justify-self: end;
+}
+.status-en {
+	margin: 0.25rem 0 0;
+	color: var(--ink-soft);
+	font-size: 0.95rem;
+}
+.status-en a {
+	color: var(--brand);
+	font-weight: 650;
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+
+/* Header menu button: two lines that become a cross while the menu is open. */
+.menu-toggle .burger-cross,
+.menu-toggle[aria-expanded='true'] .burger-lines {
+	display: none;
+}
+.menu-toggle[aria-expanded='true'] .burger-cross {
+	display: inline;
+}
+.topbar-menu .nav {
+	display: grid;
+}
 
 /* Rich text: inline code is a chip, not the typography plugin's backticks. */
 .gh-content :not(pre) > code::before,
@@ -1117,4 +1340,562 @@ html:has(.prototype-story) {
 	color: var(--brand-ink);
 	font-size: 0.92em;
 	font-weight: 600;
+}
+
+/* A product without a link shows its status (「開發中」) as a chip, not as body text. */
+.product-entry-body > p:last-of-type:not(:has(a)) {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.25rem;
+	padding: 0 1rem;
+	border: 1.5px dashed var(--line-strong);
+	border-radius: 999px;
+	font-size: 0.95rem;
+}
+
+/* Ghost's language switch is made of links, so the current one uses aria-current. */
+.locale-option[aria-current='true'] {
+	background: var(--brand);
+	color: var(--surface);
+}
+/* Product dots: the original marks, each with a 24px target around it. */
+.ghost-theme .product-dots {
+	gap: 0;
+}
+/* The animated stage has a minimum height. Keep controls and the scrollable
+   sheet in the part that is actually visible below the bar. */
+.story-enhanced .faq-shell,
+.story-enhanced .product-shell {
+	height: calc(100dvh - 4.75rem);
+}
+@media (min-width: 901px) {
+	.story-enhanced .product-shell {
+		grid-template-rows: minmax(0, 1fr);
+	}
+	.story-enhanced .product-demo {
+		min-height: 0;
+		height: 100%;
+	}
+	.story-enhanced .product-dots {
+		top: auto;
+		bottom: 0.5rem;
+	}
+}
+.story-enhanced .product-dots {
+	background: var(--surface);
+	border-radius: 1rem;
+}
+@media (max-width: 900px) {
+	.story-enhanced .product-demo {
+		height: calc(100% - 2rem);
+		align-self: start;
+	}
+	.story-enhanced .product-dots {
+		bottom: -1.75rem;
+	}
+}
+@media (min-width: 901px) and (max-height: 620px) {
+	.story-enhanced .product-shell {
+		grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+		width: calc(100% - 3rem);
+		gap: 1rem;
+	}
+	.story-enhanced .product-copy h2 {
+		font-size: 1.6rem;
+		margin: 0;
+	}
+	.story-enhanced .product-copy > p {
+		font-size: 0.9rem;
+		margin: 0.3rem 0;
+		line-height: 1.4;
+	}
+	.story-enhanced .native-product-content ul {
+		margin: 0;
+		gap: 0.2rem;
+	}
+	.story-enhanced .native-product-content li {
+		padding-block: 0.2rem;
+		line-height: 1.25;
+	}
+	.story-enhanced .native-product-content > p:last-of-type {
+		margin-top: 0.25rem;
+		width: 7.25rem;
+		font-size: 0.8rem;
+	}
+	.story-enhanced .native-product-content > p > a {
+		font-size: inherit;
+	}
+	.story-enhanced .product-demo {
+		--device-card-width: min(130vh, calc((100dvh - 9rem) * 1.85));
+	}
+}
+@media (max-width: 900px) and (max-height: 500px) and (orientation: landscape) {
+	.story-enhanced .product-shell {
+		grid-template-columns: 3fr 2fr;
+		grid-template-rows: minmax(0, 1fr);
+		padding-top: 0;
+	}
+	.story-enhanced .product-copy h2 {
+		font-size: 1.5rem;
+	}
+	.story-enhanced .native-product-content ul {
+		margin-top: 0.25rem;
+		gap: 0.125rem;
+	}
+	.story-enhanced .native-product-content li {
+		padding-block: 0.125rem;
+	}
+	.story-enhanced .arrow.previous {
+		left: 0;
+	}
+	.story-enhanced .arrow.next {
+		right: 0;
+	}
+}
+.ghost-theme .product-dots button,
+:root[data-theme='dark'] .ghost-theme .product-dots button {
+	display: grid;
+	place-items: center;
+	width: 1.5rem;
+	height: 1.5rem;
+	background: none;
+}
+.ghost-theme .product-dots button::before {
+	content: '';
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 999px;
+	background: #d1d5db;
+	transition: width 0.2s ease;
+}
+:root[data-theme='dark'] .ghost-theme .product-dots button::before {
+	background: #53657f;
+}
+.ghost-theme .product-dots button.active {
+	width: 2rem;
+}
+.ghost-theme .product-dots button.active::before,
+:root[data-theme='dark'] .ghost-theme .product-dots button.active::before {
+	width: 1.4rem;
+	background: var(--brand);
+}
+/* Only the script can switch products. Without it all four are listed one after another
+   and the controls stay out of the way. */
+.ghost-theme:not(.story-enhanced) .prototype-story[data-reduced-motion='true'] .product-copy-stack {
+	display: grid;
+}
+.prototype-story:not([data-reduced-motion]) :is(.product-dots, .arrow) {
+	display: none;
+}
+/* The next step of a page always wears the designer's sticker, as on the home page and
+   the Wish Pool; plain pills and text links are secondary. */
+:root:root
+	.ghost-theme
+	:is(
+		.product-entry-body > p a,
+		.collection-empty-link,
+		.status-primary,
+		.section-start,
+		.join-news,
+		.about-wish-link
+	) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	width: 11.5rem;
+	max-width: 100%;
+	height: 4.37rem;
+	min-height: 0;
+	padding: 0 1.25rem 0.15rem;
+	border: 0;
+	border-radius: 0;
+	background: url('./ui/wish-default.svg') center / 100% 100% no-repeat;
+	box-shadow: none;
+	color: #fff;
+	font-size: 1rem;
+	font-weight: 700;
+	filter: none;
+	transition: transform 0.18s ease;
+}
+:root:root
+	.ghost-theme
+	:is(
+		.product-entry-body > p a,
+		.collection-empty-link,
+		.status-primary,
+		.section-start,
+		.join-news,
+		.about-wish-link
+	):hover {
+	background-color: transparent;
+	background-image: url('./ui/wish-hover.svg');
+	color: #172235;
+	transform: translateY(-2px);
+}
+.ghost-theme .product-entry-body > p a {
+	margin-left: -0.35rem;
+}
+:root:lang(zh) :is(.eyebrow, .about-eyebrow) {
+	letter-spacing: 0.04em;
+}
+.ghost-theme .eyebrow {
+	color: var(--brand);
+}
+/* Screenshots keep their place and a quiet surface until they arrive. */
+.product-entry-shot img {
+	aspect-ratio: 9 / 19.5;
+	object-fit: cover;
+	background: var(--surface-3);
+	color: transparent;
+}
+
+/* Closed openings stay readable: the ink stamp and the greyed paper say "closed". */
+.ghost-theme .join-scene[data-recruiting='closed'] .join-card {
+	background: #f3f5f9;
+}
+.ghost-theme .join-scene[data-recruiting='closed'] .join-card > :not(.join-stamp),
+[data-recruiting='closed'] .join-card-desc > p {
+	opacity: 1;
+	filter: none;
+}
+.ghost-theme .join-scene[data-recruiting='closed'] .join-card-desc > p:first-child {
+	background: #dfe4ee;
+	color: #3f4d6e;
+}
+.join-card-desc > p:first-child {
+	font-size: 0.78rem;
+}
+.join-card-desc > p:nth-child(2) {
+	color: #56657c;
+	font-size: 0.72rem;
+}
+.ghost-theme .join-card p.join-card-hook {
+	font-size: 0.92rem;
+}
+.join-card-desc > p:nth-child(3) {
+	color: #46566f;
+	font-size: 0.85rem;
+}
+@media (min-width: 768px) and (max-height: 780px) {
+	.story-enhanced .join-card-desc > p:nth-child(3) {
+		font-size: 0.76rem;
+		line-height: 1.5;
+	}
+}
+
+/* FAQ: the designer's notebook, scaled up. Longer answers scroll on its sheet. */
+@media (min-width: 901px) {
+	.ghost-theme .notebook {
+		--pad: min(62vw, 52rem, calc((100dvh - 8.5rem) * 1.27));
+		width: var(--pad);
+	}
+	/* Type follows the size of the sheet, so all five questions fit on it. */
+	.ghost-theme .faq-list {
+		top: 14%;
+	}
+	.ghost-theme .faq-item .faq-answer p {
+		font-size: clamp(0.9rem, calc(var(--pad) * 0.0192), 1rem);
+		line-height: 1.6;
+	}
+	.ghost-theme .faq-item summary {
+		min-height: clamp(2.75rem, calc(var(--pad) * 0.0596), 3.1rem);
+		font-size: clamp(1rem, calc(var(--pad) * 0.0215), 1.12rem);
+	}
+}
+@media (max-width: 900px) {
+	/* The site-wide `img { max-width: 100% }` shrank the turned artwork to 79% of its box. */
+	.ghost-theme .notebook-art {
+		max-width: none;
+	}
+	/* The text sits on the front sheet: its edges in the turned artwork. */
+	.ghost-theme .faq-list {
+		inset: 14% 10.5% 5.5% 13.5%;
+	}
+	.ghost-theme .faq-list > strong {
+		margin-bottom: 0.2rem;
+		font-size: max(2.1rem, calc(var(--pad-width) * 0.075));
+	}
+	.ghost-theme .faq-item summary {
+		min-height: 2.75rem;
+		padding-block: 0.2rem;
+		gap: 0.75rem;
+		font-size: max(0.97rem, calc(var(--pad-width) * 0.029));
+		line-height: 1.35;
+	}
+	.ghost-theme .faq-answer p {
+		max-width: none;
+		margin-bottom: 0.45rem;
+		font-size: max(0.88rem, calc(var(--pad-width) * 0.0255));
+		line-height: 1.45;
+	}
+}
+@media (max-width: 767px) {
+	/* Phones: the sheet takes the width of the screen; the page behind it may run off. */
+	.ghost-theme .faq-shell {
+		--pad-width: min(108vw, 34rem, calc((100dvh - 5.75rem) / 1.2727));
+	}
+	.ghost-theme .notebook {
+		translate: -1.35%;
+	}
+}
+
+/* Reduced motion: chapters are ordinary sections, so they take ordinary room. */
+@media (min-width: 901px) {
+	.ghost-theme:not(.story-enhanced) .story-scene,
+	.ghost-theme:not(.story-enhanced) .section-shell {
+		min-height: 0;
+	}
+	.ghost-theme:not(.story-enhanced) .section-shell {
+		padding-block: 4rem;
+	}
+	.ghost-theme:not(.story-enhanced) .hero-scene {
+		padding-block: 2.5rem 3rem;
+	}
+	.ghost-theme:not(.story-enhanced) .product-shell {
+		min-height: 44rem;
+	}
+}
+@media (max-width: 900px) {
+	.ghost-theme:not(.story-enhanced) .section-shell {
+		padding-block: 2.5rem;
+	}
+}
+
+/* Phones: the closed stamp has its own corner below the text. */
+@media (max-width: 767px) {
+	.ghost-theme .join-scene[data-recruiting='closed'] .join-card {
+		padding-bottom: 5.25rem;
+	}
+}
+@media (min-width: 768px) {
+	/* Beside the stamp, not under it. */
+	[data-recruiting='closed'] .join-card-desc > p:nth-child(2) {
+		margin-right: 4.8rem;
+	}
+}
+
+.wish-invite h2 {
+	text-wrap: balance;
+}
+
+.ghost-theme .about-section:not(.about-head) {
+	padding-block: clamp(1.75rem, 3.5vw, 2.75rem);
+}
+
+/* Covers: a brand tint while the file arrives; theme/site.js swaps a failed one for the
+   same tagged cover that posts without an image use. */
+img.native-post-cover {
+	background: linear-gradient(135deg, var(--brand-soft), var(--surface-3));
+	color: transparent;
+}
+/* Chinese headings break between words (theme/site.js marks them), not inside one. */
+.phrased {
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+/* Small labels stay comfortably readable. */
+.ghost-theme :is(.eyebrow, .about-eyebrow, .devlog-eyebrow) {
+	font-size: 0.88rem;
+}
+.native-product-content li {
+	font-size: 0.95rem;
+}
+.ghost-theme .milestone-body p {
+	font-size: 0.92rem;
+}
+.native-post-copy time,
+.post-chip {
+	font-size: 0.88rem;
+}
+@media (min-width: 768px) {
+	.ghost-theme .join-stamp {
+		width: 5.1rem;
+		height: 5.1rem;
+		font-size: 0.6rem;
+	}
+	.ghost-theme .join-stamp strong {
+		font-size: 0.72rem;
+	}
+	.ghost-theme .join-scene[data-recruiting='closed'] .join-card h3,
+	[data-recruiting='closed'] .join-card-desc > p:nth-child(2) {
+		margin-right: 5.4rem;
+	}
+}
+@media (max-width: 900px) {
+	.native-product-content li {
+		font-size: 0.86rem;
+	}
+}
+
+/* The phone shows a tinted screen, not a blank white one, until its screenshot arrives. */
+.ghost-theme .device-shot {
+	background: linear-gradient(160deg, var(--brand-soft), var(--surface-3));
+}
+/* Short laptop screens: the six openings and their heading share one pinned stage. */
+@media (min-width: 768px) and (max-height: 780px) {
+	.story-enhanced .join-head .eyebrow {
+		display: none;
+	}
+	.story-enhanced .join-head h2 {
+		margin-top: 0;
+		font-size: 1.9rem;
+	}
+	.story-enhanced .join-shell {
+		gap: 0.9rem;
+	}
+	.ghost-theme.story-enhanced .join-stamp {
+		width: 4.4rem;
+		height: 4.4rem;
+		font-size: 0.5rem;
+	}
+	.ghost-theme.story-enhanced .join-stamp strong {
+		font-size: 0.6rem;
+	}
+}
+
+/* Closed recruiting: what matters now is when it opens again. */
+.ghost-theme .join-head .join-closed {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem 0.75rem;
+	margin-top: 0.75rem;
+	color: var(--ink);
+	font-size: 1rem;
+	text-wrap: balance;
+}
+.join-status {
+	border: 1.5px solid #2a3a58;
+	border-radius: 999px;
+	padding: 0.2rem 0.85rem;
+	background: #fff;
+	color: #2a3a58;
+	font-size: 0.88rem;
+	font-weight: 700;
+	white-space: nowrap;
+}
+.ghost-theme .join-head .join-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0.25rem 1.25rem;
+	margin-top: 0.75rem;
+}
+.join-toggle {
+	min-height: 2.75rem;
+	border: 0;
+	border-bottom: 1.5px solid currentColor;
+	padding: 0;
+	background: none;
+	color: var(--brand);
+	font: 700 0.95rem var(--font-sans);
+	min-height: 0;
+	padding-bottom: 0.15rem;
+	cursor: pointer;
+}
+.roles-folded .join-card .join-stamp,
+.roles-folded .join-card-desc > p:nth-child(n + 2) {
+	display: none;
+}
+.ghost-theme .join-scene.roles-folded[data-recruiting='closed'] .join-card {
+	min-height: 0;
+	padding: 1.1rem 1.15rem 1rem;
+}
+.ghost-theme .join-scene.roles-folded[data-recruiting='closed'] .join-card h3 {
+	margin-right: 0;
+}
+@media (max-width: 767px) {
+	.ghost-theme .join-scene.roles-folded[data-recruiting='closed'] .join-card {
+		padding: 0.85rem 0.7rem 0.65rem;
+	}
+	.ghost-theme .roles-folded .join-card h3 {
+		font-size: 1rem;
+		line-height: 1.3;
+	}
+	.ghost-theme .roles-folded .join-cards {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.9rem 0.7rem;
+		overflow: visible;
+	}
+	.roles-folded .join-card p.join-card-hook {
+		display: none;
+	}
+}
+
+/* 最新消息 and 開發日誌: a last row of two shares the width instead of leaving a hole. */
+@media (min-width: 1000px) {
+	.is-featured:not(.is-later-page) {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+	.is-featured:not(.is-later-page) > :is(:not(:first-child), .news-item-social) {
+		grid-column: span 2;
+	}
+	/* These count from a lead post that fills the first row; an embed in first place does not. */
+	.is-featured:not(.is-later-page, :has(> .news-item-social:first-child))
+		> :is(:nth-child(3n):last-child, :nth-child(3n + 2):nth-last-child(2)) {
+		grid-column: span 3;
+	}
+	.is-featured:not(.is-later-page, :has(> .news-item-social:first-child))
+		> :is(:nth-child(3n):last-child, :nth-child(3n + 2):nth-last-child(2))
+		.native-post-cover {
+		aspect-ratio: 21 / 9;
+	}
+}
+.ghost-theme p {
+	text-wrap: pretty;
+}
+.ghost-theme .story-count {
+	color: var(--ink-soft);
+}
+
+/* Role details (opened while closed, always shown while recruiting) can be taller than the
+   pinned stage: the heading stays and the
+   cards scroll in the room that is left. */
+.story-enhanced .join-scene:not(.roles-folded) .join-shell {
+	box-sizing: border-box;
+	height: 100%;
+	min-height: 0;
+	padding-block: 1.25rem 0.75rem;
+	grid-template-rows: auto minmax(0, 1fr);
+	align-content: stretch;
+	place-items: start center;
+	gap: 0.75rem;
+}
+.story-enhanced .join-scene:not(.roles-folded) .join-cards {
+	max-height: 100%;
+	overflow-y: auto;
+	padding-block: 0.75rem;
+	scrollbar-width: thin;
+}
+@media (min-width: 768px) {
+	.story-enhanced .join-scene:not(.roles-folded) .join-cards {
+		padding-inline: 0.75rem;
+	}
+}
+/* Phones: the whole chapter scrolls instead, folded or open. It stays centred while it fits;
+   when it does not, it starts at the heading and scrolls to the last card before the page
+   moves on. The bottom padding clears a stage that is taller than a very short screen. */
+@media (max-width: 767px) {
+	.story-enhanced .join-scene .join-shell,
+	.story-enhanced .join-scene:not(.roles-folded) .join-shell {
+		box-sizing: border-box;
+		width: 100%;
+		height: 100%;
+		padding: 1.25rem var(--stage-gutter)
+			calc(1.25rem + max(0px, var(--stage-height) - (100dvh - 4.75rem)));
+		/* The card strip scrolls sideways, so `auto` could shrink its row below the cards. */
+		grid-template-rows: auto max-content;
+		align-content: safe center;
+		place-items: center;
+		overflow: hidden auto;
+		scrollbar-width: none;
+	}
+	.story-enhanced .join-scene:not(.roles-folded) .join-cards {
+		max-height: none;
+		overflow-y: hidden;
+	}
 }

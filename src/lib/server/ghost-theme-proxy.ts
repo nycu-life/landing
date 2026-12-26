@@ -134,7 +134,7 @@ function unavailablePage(pathname: string, retryHref: string): string {
 		? {
 				lang: 'en',
 				title: 'This page cannot load right now',
-				lede: 'Our content service is not responding. Please refresh in a moment. The Wish Pool is not affected and still takes wishes.',
+				lede: 'Something went wrong on our side and it is coming back. Refresh in a moment; the Wish Pool still works.',
 				retry: 'Refresh',
 				wish: 'Go to the Wish Pool',
 				wishShort: 'Wish Pool',
@@ -143,7 +143,7 @@ function unavailablePage(pathname: string, retryHref: string): string {
 		: {
 				lang: 'zh-tw',
 				title: '頁面暫時打不開',
-				lede: '網站內容服務沒有回應，請稍後重新整理。許願池不受影響，仍然可以許願。',
+				lede: '我們這邊出了點狀況，正在恢復。稍後重新整理就好，許願池仍然可以使用。',
 				retry: '重新整理',
 				wish: '前往許願池',
 				wishShort: '許願池',
@@ -162,7 +162,7 @@ function unavailablePage(pathname: string, retryHref: string): string {
 :root[data-theme=dark]{--base:#0b1220;--surface:#131f33;--ink:#edf4ff;--ink-soft:#b5c3d6;--brand:#79a4ff;--line:rgba(121,164,255,.35);color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:var(--base);color:var(--ink);font-family:Roboto,'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr auto}
-header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.1rem clamp(1.25rem,4vw,2.5rem);border-bottom:1px solid rgba(127,140,160,.2)}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:4.75rem;padding:.8rem max(clamp(1.25rem,4vw,2.5rem),calc((100% - 75rem)/2));background:var(--surface);border-bottom:1px solid rgba(127,140,160,.2)}
 header nav{display:flex;flex-wrap:nowrap;align-items:center;gap:.5rem;margin:0}
 .lang{display:inline-flex;border:1px solid rgba(127,140,160,.35);border-radius:999px;padding:.15rem}
 .lang a{display:inline-grid;place-items:center;min-width:2.1rem;height:2.1rem;border-radius:999px;font-size:.8rem;font-weight:700;text-decoration:none}
@@ -174,7 +174,7 @@ header nav{display:flex;flex-wrap:nowrap;align-items:center;gap:.5rem;margin:0}
 .sticker i{position:absolute;inset:27% 14% 25% 23%;background:#33f}
 .sticker b{position:relative}
 .toggle{display:inline-grid;place-items:center;width:2.5rem;height:2.5rem;border:1px solid rgba(127,140,160,.35);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 1.5rem;padding:1.4rem clamp(1.25rem,4vw,2.5rem);background:#374151;color:#e5e7eb;font-size:.85rem}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 1.5rem;padding:1.4rem max(clamp(1.25rem,4vw,2.5rem),calc((100% - 70rem)/2));background:#374151;color:#e5e7eb;font-size:.85rem}
 footer a{color:#fff}
 header img{display:block;height:1.35rem;width:auto;max-width:9.5rem}
 .dark-logo{display:none!important}
@@ -188,7 +188,8 @@ h1{margin:.6rem 0;font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.2}
 p{margin:0;color:var(--ink-soft);line-height:1.75}
 nav{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center;margin-top:1.25rem;font-weight:700}
 a{color:var(--brand)}
-.primary{display:inline-flex;align-items:center;min-height:2.75rem;padding:0 1.25rem;border-radius:999px;background:var(--brand);color:var(--base);text-decoration:none}
+.primary{display:inline-flex;align-items:center;justify-content:center;width:11.5rem;height:4.37rem;padding-bottom:.15rem;background:url(/ui/wish-default.svg) center/100% 100% no-repeat;color:#fff;text-decoration:none}
+.primary:hover{background-image:url(/ui/wish-hover.svg);color:#172235}
 a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 @media (max-width:640px){section{grid-template-columns:1fr;justify-items:center;text-align:center}nav{justify-content:center}}
 </style>
