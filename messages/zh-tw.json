@@ -547,7 +547,6 @@
 	"install_scan_title": "用手機掃描下載",
 	"install_scan_body": "掃描後會依你的手機，自動開啟 App Store 或 Google Play。",
 	"install_scan_alt": "NYCU LIFE 下載頁的 QR code",
-	"install_direct": "或直接前往商店",
 	"wish_compose_title": "許一個願望",
 	"wish_input_hint": "4 到 120 個字，一次一個願望",
 	"wish_input_count": "{count} / 120",

@@ -434,13 +434,38 @@ for (const size of [
 					.toBeGreaterThanOrEqual(head.y + head.height);
 
 				const swipe = await swiper(page);
+				const strip = page.locator('#join .join-cards');
+				if (opened) {
+					const client = await context.newCDPSession(page);
+					// Bring the horizontal strip on screen before swiping across it.
+					while ((await strip.boundingBox())!.y > size.height - 60) await swipe(90);
+					const y = Math.round((await strip.boundingBox())!.y + 40);
+					for (let i = 1; i < (await strip.locator('.join-card').count()); i++) {
+						await client.send('Input.synthesizeScrollGesture', {
+							x: size.width * 0.9,
+							y,
+							xDistance: -size.width * 0.8,
+							speed: 1000,
+							gestureSourceType: 'touch'
+						});
+					}
+				}
 				let lastSeen = false;
 				let reachedFooter = false;
 				for (let i = 0; i < 25 && !reachedFooter; i += 1) {
 					lastSeen ||= await page
 						.locator('#join .join-card')
 						.last()
-						.evaluate((card) => card.getBoundingClientRect().bottom <= innerHeight + 1);
+						.evaluate((card) => {
+							const box = card.getBoundingClientRect();
+							const bar = document.querySelector('.topbar')!.getBoundingClientRect();
+							return (
+								box.left >= -1 &&
+								box.right <= innerWidth + 1 &&
+								box.top >= bar.bottom - 1 &&
+								box.bottom <= innerHeight + 1
+							);
+						});
 					await swipe(110);
 					reachedFooter = await footerInView(page);
 				}
@@ -547,4 +572,32 @@ test('the FAQ is written on the designer notebook at every size', async ({ page 
 		expect.soft(text.x, `${label}: text on the sheet`).toBeGreaterThan(board.x);
 		expect.soft(text.y + text.height).toBeLessThan(board.y + board.height);
 	}
+});
+
+test('the pinned product dots stay tappable on a short tablet', async ({ page }) => {
+	await page.setViewportSize({ width: 768, height: 600 });
+	await page.goto('/en/?motion=on#products');
+	await expect(page.locator('.prototype-story')).toHaveAttribute('data-story-ready', 'true');
+	await expect(page.locator('.product-tabs')).toHaveCount(0);
+	const dots = page.locator('.product-dots button');
+	await expect(dots).toHaveCount(4);
+	for (const index of [1, 2, 3, 0]) {
+		const dot = dots.nth(index);
+		await expect(dot).toBeInViewport({ ratio: 1 });
+		await dot.click();
+		await expect(page.locator('.product-copy h2').nth(index)).toBeVisible();
+		await expect(dot).toHaveAttribute('aria-pressed', 'true');
+	}
+});
+
+test('the last FAQ answer is readable on a pinned landscape phone', async ({ page }) => {
+	await page.setViewportSize({ width: 667, height: 375 });
+	await page.goto('/en/?motion=on#faq');
+	await expect(page.locator('.prototype-story')).toHaveAttribute('data-story-ready', 'true');
+	const list = page.locator('.faq-list');
+	await expect(list).toBeInViewport({ ratio: 1 });
+	await list.locator('summary').last().click();
+	await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
+	await expect(list.locator('.faq-answer a').last()).toBeInViewport({ ratio: 1 });
+	await expect(page.locator('.prototype-story')).toHaveAttribute('data-story-step-name', 'faq');
 });

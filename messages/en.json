@@ -547,7 +547,6 @@
 	"install_scan_title": "Scan with your phone",
 	"install_scan_body": "It opens the App Store or Google Play, whichever fits your phone.",
 	"install_scan_alt": "QR code for the NYCU LIFE download page",
-	"install_direct": "Or go straight to a store",
 	"wish_compose_title": "Make a wish",
 	"wish_input_hint": "4 to 120 characters, one wish at a time",
 	"wish_input_count": "{count} / 120",

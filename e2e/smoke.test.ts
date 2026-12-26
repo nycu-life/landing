@@ -1377,6 +1377,10 @@ test('phone chapters use the full stage without pushing their compositions down'
 	await page.goto('/?motion=on#about');
 	await expect(story(page)).toHaveAttribute('data-story-step-name', 'about');
 
+	// The chapter becomes active before the drop-in animation reaches its final position.
+	await page.locator('.about-copy.landed').evaluate(async (element) => {
+		await Promise.all(element.getAnimations().map((animation) => animation.finished));
+	});
 	const stage = page.locator('.story-stage');
 	const stageRect = await stage.boundingBox();
 	if (!stageRect) throw new Error('Missing story stage');

@@ -355,63 +355,88 @@ test('a hidden wish can be put back where it was', async ({ page }) => {
 	expect(patches).toEqual(['{"visibility":"hidden"}', '{"visibility":"pending"}']);
 });
 
-test('an unsaved reply survives an expired session', async ({ page }) => {
-	await signIn(page);
-	await page.route('**/api/wishes/admin**', (route) =>
-		route.request().method() === 'PATCH'
-			? route.fulfill({ status: 401, json: { error: { message: 'admin authorization required' } } })
-			: route.fulfill({ json: { data: adminWishes } })
-	);
-	await page.goto('/wishpool/admin/');
-	await page.getByRole('tab', { name: '公開中' }).click();
-	const card = page.locator('.admin-card').first();
-	await card.getByRole('button', { name: /撰寫回覆|編輯回覆/ }).click();
-	await card.getByRole('textbox', { name: '團隊回覆' }).fill('我們下週會公布時程。');
-	await card.getByRole('button', { name: '儲存回覆' }).click();
-	await expect(page.getByRole('alert')).toContainText('登入已失效');
-	await expect(page.getByText('寫到一半的回覆已保留')).toBeVisible();
-
-	// Signing in again returns to this page in the same tab.
-	await page.reload();
-	await expect(page.getByRole('tab', { name: '公開中' })).toHaveAttribute('aria-selected', 'true');
-	await expect(page.getByRole('textbox', { name: '團隊回覆' })).toHaveValue('我們下週會公布時程。');
-	expect(await page.evaluate(() => sessionStorage.getItem('nycu-wish-reply-draft'))).toBeNull();
-});
-
-test('undo targets the original list when the admin switched tabs before the save finished', async ({
-	page
-}) => {
-	const patches: string[] = [];
-	let release: (() => void) | undefined;
-	const saved = new Promise<void>((resolve) => (release = resolve));
-	let state = 'pending';
-	await signIn(page);
-	await page.route('**/api/wishes/admin**', async (route) => {
-		const url = new URL(route.request().url());
-		if (route.request().method() === 'PATCH') {
-			patches.push(route.request().postData() ?? '');
-			if (patches.length === 1) await saved;
-			state = JSON.parse(patches.at(-1)!).visibility;
-			return route.fulfill({ json: { data: adminWishes[0] } });
-		}
-		const list = url.searchParams.get('visibility');
-		return route.fulfill({
-			json: {
-				data: list === state ? [adminWishes[0]] : list === 'published' ? [adminWishes[1]] : []
-			}
+for (const switchTab of [false, true])
+	test(`an unsaved reply survives an expired session (switch tabs: ${switchTab})`, async ({
+		page
+	}) => {
+		let release!: () => void;
+		const saving = new Promise<void>((resolve) => (release = resolve));
+		await signIn(page);
+		await page.route('**/api/wishes/admin**', async (route) => {
+			if (route.request().method() === 'PATCH') await saving;
+			return route.request().method() === 'PATCH'
+				? route.fulfill({
+						status: 401,
+						json: { error: { message: 'admin authorization required' } }
+					})
+				: route.fulfill({ json: { data: adminWishes } });
 		});
+		await page.goto('/wishpool/admin/');
+		await page.getByRole('tab', { name: '公開中' }).click();
+		const card = page.locator('.admin-card').first();
+		await card.getByRole('button', { name: /撰寫回覆|編輯回覆/ }).click();
+		await card.getByRole('textbox', { name: '團隊回覆' }).fill('我們下週會公布時程。');
+		await card.getByRole('button', { name: '儲存回覆' }).click();
+		if (switchTab) {
+			await page.getByRole('tab', { name: '待審核' }).click();
+			await expect(page.getByRole('textbox', { name: '團隊回覆' })).toHaveCount(0);
+		}
+		release();
+		await expect(page.getByRole('alert')).toContainText('登入已失效');
+		await expect(page.getByText('寫到一半的回覆已保留')).toBeVisible();
+
+		// Signing in again returns to this page in the same tab.
+		await page.reload();
+		await expect(page.getByRole('tab', { name: '公開中' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+		await expect(page.getByRole('textbox', { name: '團隊回覆' })).toHaveValue(
+			'我們下週會公布時程。'
+		);
+		expect(await page.evaluate(() => sessionStorage.getItem('nycu-wish-reply-draft'))).toBeNull();
 	});
-	await page.goto('/wishpool/admin/');
-	await page.getByRole('button', { name: '核准公開' }).click();
-	await page.getByRole('tab', { name: '公開中' }).click();
-	const titles = page.locator('.admin-card h3');
-	await expect(titles).toHaveText([adminWishes[1].title]);
-	release?.();
-	await expect(titles).toHaveText([adminWishes[0].title]);
-	await page.getByRole('button', { name: '復原' }).click();
-	await expect(titles).toHaveText([adminWishes[1].title]);
-	expect(patches).toEqual(['{"visibility":"published"}', '{"visibility":"pending"}']);
-});
+
+for (const timing of ['before', 'after'])
+	test(`undo works when switching tabs ${timing} the save finishes`, async ({ page }) => {
+		const patches: string[] = [];
+		let release: (() => void) | undefined;
+		const saved = new Promise<void>((resolve) => (release = resolve));
+		let state = 'pending';
+		await signIn(page);
+		await page.route('**/api/wishes/admin**', async (route) => {
+			const url = new URL(route.request().url());
+			if (route.request().method() === 'PATCH') {
+				patches.push(route.request().postData() ?? '');
+				if (patches.length === 1) await saved;
+				state = JSON.parse(patches.at(-1)!).visibility;
+				return route.fulfill({ json: { data: adminWishes[0] } });
+			}
+			const list = url.searchParams.get('visibility');
+			return route.fulfill({
+				json: {
+					data: list === state ? [adminWishes[0]] : list === 'published' ? [adminWishes[1]] : []
+				}
+			});
+		});
+		await page.goto('/wishpool/admin/');
+		await page.getByRole('button', { name: '核准公開' }).click();
+		if (timing === 'after') {
+			release?.();
+			await expect(page.getByRole('button', { name: '復原' })).toBeVisible();
+		}
+		await page.getByRole('tab', { name: '公開中' }).click();
+		const titles = page.locator('.admin-card h3');
+		if (timing === 'before') {
+			await expect(titles).toHaveText([adminWishes[1].title]);
+			release?.();
+		}
+		await expect(titles).toHaveText([adminWishes[0].title]);
+		if (timing === 'after') await page.getByRole('button', { name: '重新整理' }).click();
+		await page.getByRole('button', { name: '復原' }).click();
+		await expect(titles).toHaveText([adminWishes[1].title]);
+		expect(patches).toEqual(['{"visibility":"published"}', '{"visibility":"pending"}']);
+	});
 
 test('looking for a kept reply never overrides the admin or loses the text', async ({ page }) => {
 	const key = 'nycu-wish-reply-draft';

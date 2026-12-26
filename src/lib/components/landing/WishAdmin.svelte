@@ -70,14 +70,19 @@
 		visibility: WishVisibility;
 		status: WishStatus | 'all';
 	};
-	function keepDraft() {
-		if (!editingId || !replyDraft.trim()) return false;
-		const draft: ReplyDraft = {
+	let savingDraft: ReplyDraft | null = null;
+	function currentDraft(): ReplyDraft | null {
+		if (!editingId || !replyDraft.trim()) return null;
+		return {
 			id: editingId,
 			text: replyDraft,
 			visibility,
 			status: statusFilter
 		};
+	}
+	function keepDraft() {
+		const draft = savingDraft ?? currentDraft();
+		if (!draft) return false;
 		try {
 			sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
 			return true;
@@ -118,6 +123,7 @@
 		}
 	}
 	function expireSession() {
+		if (!identity) return;
 		const kept = keepDraft();
 		clearIdentity(m.wish_admin_error_session_expired());
 		if (kept) notice = m.wish_admin_draft_note();
@@ -201,8 +207,7 @@
 		loading = true;
 		loadFailed = false;
 		error = '';
-		notice = '';
-		undoable = null;
+		if (!undoable) notice = '';
 		try {
 			const items = await listAdminWishes(nextVisibility, {
 				status: nextStatus === 'all' ? undefined : nextStatus
@@ -291,11 +296,7 @@
 	/** Puts a changed wish into the list, or reloads when another list is on screen by now. */
 	async function showChange(listVersion: number, apply: () => void, message: string) {
 		if (listVersion === requestVersion && !loading) apply();
-		else {
-			const kept = undoable;
-			await load(requested.visibility, requested.status);
-			undoable = kept;
-		}
+		else await load(requested.visibility, requested.status);
 		if (identity) notice = message;
 	}
 
@@ -412,10 +413,16 @@
 			editingId = '';
 			return;
 		}
-		const saved = await patchWish(wish, { reply }, () =>
-			reply ? m.wish_admin_notice_reply_saved() : m.wish_admin_notice_reply_cleared()
-		);
-		if (saved) editingId = '';
+		// A concurrent list read can close the editor before either request returns 401.
+		savingDraft = currentDraft();
+		try {
+			const saved = await patchWish(wish, { reply }, () =>
+				reply ? m.wish_admin_notice_reply_saved() : m.wish_admin_notice_reply_cleared()
+			);
+			if (saved) editingId = '';
+		} finally {
+			savingDraft = null;
+		}
 	}
 
 	onMount(() => {
