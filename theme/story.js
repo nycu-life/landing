@@ -186,6 +186,7 @@ if (storyEl) {
 		?.classList.toggle('extended', storyEl.querySelector('.join-cards').children.length > 6);
 	storyEl.querySelector('.skip-story').addEventListener('click', () => {
 		history.replaceState(null, '', '#about');
+		syncLocaleLinks();
 		goToChapter('about');
 	});
 	document.addEventListener('click', (event) => {
@@ -199,6 +200,7 @@ if (storyEl) {
 		) {
 			event.preventDefault();
 			history.pushState(null, '', url.hash);
+			syncLocaleLinks();
 			goToChapter(url.hash.slice(1));
 		}
 	});
