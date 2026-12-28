@@ -222,6 +222,23 @@ test('each FAQ opens natively and remains reachable in the phone notebook', asyn
 	await expect(page.locator('.faq-item[open]')).toHaveCount(1);
 });
 
+test('locale links keep the current chapter across same-page navigation and Back', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/?motion=on');
+	await page.locator('.skip-story').click();
+	const english = page.locator('#topbar-menu [data-locale-switch="en"]');
+	await expect(english).toHaveAttribute('href', '/en/#about');
+	await page.goto('/?motion=on#products');
+	await expect(english).toHaveAttribute('href', '/en/#products');
+	await page.goBack();
+	await expect(english).toHaveAttribute('href', '/en/#about');
+	await page.locator('.menu-toggle').click();
+	await english.click();
+	await expect(page).toHaveURL(/\/en\/#about$/);
+});
+
 test('mobile menu provides locale and appearance controls', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/');
@@ -295,6 +312,10 @@ test('the menu marks only the home chapter on screen', async ({ page }) => {
 	await expect(current).toHaveCount(0);
 	await page.locator('.topbar-nav').getByRole('link', { name: 'FAQ' }).click();
 	await expect(current).toHaveText('FAQ');
+	await expect(page.locator('.topbar-controls [data-locale-switch="en"]')).toHaveAttribute(
+		'href',
+		'/en/#faq'
+	);
 	await page.goto('/news/');
 	await expect(current).toHaveText('最新消息');
 });

@@ -123,12 +123,15 @@ document.addEventListener('keydown', (event) => {
 	setMenu(false);
 	menuButton.focus();
 });
-for (const link of document.querySelectorAll('[data-locale-switch]')) {
+const syncLocaleLinks = () => {
 	const current = location.pathname.replace(/^\/en(?=\/)/, '');
-	// Only the home and About pages have an English version; articles are Chinese only.
-	if (['/', '/about/', '/products/'].includes(current))
+	// Only these pages have both locales. Articles keep the default home links.
+	if (!['/', '/about/', '/products/'].includes(current)) return;
+	for (const link of document.querySelectorAll('[data-locale-switch]'))
 		link.href = `${link.dataset.localeSwitch === 'en' ? '/en' : ''}${current}${location.hash}`;
-}
+};
+syncLocaleLinks();
+window.addEventListener('hashchange', syncLocaleLinks);
 
 // Ghost resizes and re-encodes its own uploads on request (theme image_sizes), so
 // phone screenshots arrive as small WebP files instead of 1+ MB PNGs.
